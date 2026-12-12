@@ -7,7 +7,7 @@
   };
 
   systemd = {
-    # agent-wecom-relay is a Home Manager user service (see
+    # cc-connect and other local daemons run as Home Manager user services (see
     # hosts/dt-w01/home-manager/default.nix). Linger is what lets that manager
     # start at boot and keep running across WSL session teardown, e.g. for the
     # independently managed user timers as well.

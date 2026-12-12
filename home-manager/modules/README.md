@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `my.agents` | [agents.nix](agents.nix) | `context` 汇总公共全局指令，`context-text` 是渲染结果；`skills` 按名称登记公共技能目录。各 agent 集成负责分发到自己的指令与技能位置，包括独立 home。由 [agents profile](../profiles/agents/default.nix) 声明公共内容，主机可追加。 |
 | `my.codex` | [codex.nix](codex.nix) | 包装上游 `programs.codex`，生成独立的官方与可扩展的额外 home，组合 instructions，并在 activation 时通过 Home Manager `mkImpureConfigMerger` 合并可写配置；由 [Codex profile](../profiles/agents/codex/default.nix) 和主机覆盖使用。 |
-| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 dt-w01 relay 的 `--claude-home` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
+| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `acpx` 与 dt-w01 `cc-connect` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
 | `my.secrets` | [secrets.nix](secrets.nix) | `files` 登记整文件或 keyed secret 的来源和落地路径。模块还自动 materialize 可用的分组 env 文件，供 zsh 导出环境变量。 |
 
 ## 全局 agent 指令
@@ -62,7 +62,7 @@ assets 和可选的 agent 元数据。公共技能位于
 | --- | --- | --- |
 | Codex | 每个 `CODEX_HOME` 的 `skills/<name>` | [codex.nix](codex.nix) 合入 `my.codex.skills`，复用官方与额外 home 的分发 |
 | Claude Code | 官方和各 provider 配置目录的 `skills/<name>` | [claude-code.nix](../profiles/agents/claude-code.nix) 转发到上游并分发到 provider homes |
-| Antigravity | `~/.gemini/config/skills/<name>` | [Antigravity profile](../profiles/agents/antigravity/default.nix) 分发公共技能，Crosshome 技能随插件部署 |
+| Antigravity | `~/.gemini/config/skills/<name>` | [Antigravity profile](../profiles/agents/antigravity/default.nix) 分发公共技能 |
 
 新增 agent 集成时，同时接入公共 context 和 skills。agent 专用技能继续使用
 `my.codex.skills` 或对应的 `programs.<agent>.skills`，以属性集追加，避免整目录
@@ -130,18 +130,10 @@ activation 只维护声明的配置，不检查、猜测或迁移旧 home，也�
 名称使用小写字母、数字和连字符；`openai` 保留给官方 home。
 `reserved-home-names` 还保留 `forall`、`list-sessions`、`notify` 等
 PATH 中辅助命令的后缀；新增辅助命令时扩展此列表，避免覆盖启动器。
-`agent-notify` 保留在 PATH 中，方便使用 `pick`、`route`、`cleanup` 等手动操作。
-`agent-wecom-relay` 仅通过 Nix store 绝对路径引用，`codex-home-migrate` 仅供手动
-通过 `nix run` 运行，二者不安装进 PATH，也不占用 home 名称。
+`agent-notify` 保留在 PATH 中，用于 Stop hook 通知与手动 `drain`；
+`codex-home-migrate` 仅供手动通过 `nix run` 运行，不安装进 PATH，也不占用 home 名称。
 每个额外 home 继承声明的 instructions、skills、rules、MCP、配置与普通 profiles。
-共享配置启用 `codex-crosshome-subagent` MCP（来自 `nemowang2003/agent-tools` 的 `codex-worker-mcp`），
-通过 `omit_tools_from = ["direct"]` 延迟加载工具，保留 tool-search 与 Code Mode 的发现入口。
-用户用 `$codex-crosshome-subagent` 显式调用技能，主代理据此跨 home 委派、等待和追问。
-上下文收益需要模型支持延迟发现；不支持的模型可能内联 Code Mode 声明。
-这降低预加载开销，不承诺零上下文，也不把调用规则当作安全授权边界。
-后端列表来自 `my.codex.home-directories`，新 home 自动进入列表。
-`codex-worker-mcp` 安装进 PATH，`worker-mcp` 因此保留为 home 名称。
-共享配置只登记 `codex-crosshome-subagent`；内部 package 与持久化状态目录保留原名，activation 同时移除旧 `mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
+跨代理/跨 home 委派统一由 [acpx profile](../profiles/agents/acpx.nix) 与显式 `acpx` 技能承担；activation 同时清理旧 `mcp_servers.codex-crosshome-subagent`、`mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
 认证、session、运行时模型选择和自行安装的 plugins/skills 各自独立，不复制其他 home 的运行时文件。
 WCY 仅声明空 home，使用公共配置与默认 OpenAI provider。
 `codex-ccswitch` 使用 `~/.codex-ccswitch`，由 `llm-agents` 的 `cc-switch-cli`
@@ -167,7 +159,7 @@ codex-forall app-server daemon update --from-cli --yes
 适合交给外部工具管理的配置；CCSwitch home 用它排除 provider、模型及 model catalog。
 `hooks-for-home` 接受额外 home 的绝对路径并生成 hooks，默认返回顶层 `hooks`；
 也可以用 `homes.<名称>.hooks` 单独覆盖。共享 [Codex profile](../profiles/agents/codex/default.nix)
-为各 home 的 Stop hooks 传递各自的 `--codex-home`，通知和企业微信回复可据此定位 daemon。
+为各 home 配置 `agent-notify notify codex` Stop hook。
 
 所有 home 都使用显式名称，是为了避免在 `$HOME` 运行其他 home 时，把另一份
 `~/.codex` 全局配置识别为 project-local 配置。Codex 0.162.1 只跳过与当前
@@ -181,34 +173,17 @@ codex-forall app-server daemon update --from-cli --yes
 `homes.<名称>.removed-paths`、`profile-removed-paths` 分别清理官方配置、额外 home 配置和
 普通 profile 的旧路径。旧 profile 的模型偏好和历史如何迁移，也由用户手动决定。
 
-只读 `home-directories` 列出所有 home 的绝对路径。session 列表与 dt-w01 relay
-自动使用该列表；通知工具与补全每次调用都读取由它生成的
-`$XDG_CONFIG_HOME/agent-notify/homes.json`，所以旧 shell 中的环境变量不会漏掉新增 home。
-没有此清单时，独立运行的通知工具回退到 `AGENT_NOTIFY_HOMES`，最后才是单个
-`CODEX_HOME`（默认 `.codex-openai`）；不再猜测固定的 home 路径。
-清单或数据库无法读取时，`cleanup` 保留已有路由，避免误删。
-`agent-notify pick` 的会话列表显示 UUID、所属 home、cwd 和标题；
-标题与 cwd 中的换行、制表符折叠为空格，路由仍按全局唯一 thread UUID 保存。
-手动复制同一 UUID 到多个 home 会共享通知路由，relay 会拒绝旧 token 的歧义查询。
+只读 `home-directories` 列出所有 home 的绝对路径，供 `codex-list-sessions`、
+`acpx` 和 dt-w01 的 `cc-connect` 服务使用。
 
-通知 hook 可用 `agent-notify notify codex --title CLI完成 --route xyz`
-指定未绑定会话的收件人；
-会话保存的 `profile` 优先于 `--route`，后者默认为 `me`，不会写入会话路由状态。
+Stop hook 通过 `agent-notify notify <label> [--route <name>]` 发送 ServerChan 通知
+（默认 `me`，标题为 `<label>@<hostname>`），不再维护按会话绑定的 `fzf` 路由状态。
+企业微信交互桥接由 dt-w01 的 `cc-connect` 用户服务承担（见
+[cc-connect.nix](../../hosts/dt-w01/home-manager/profiles/cc-connect.nix)），
+从 `secrets/trusted/wecom.json` 映射各 `harness × home` 智能机器人。
 
-CLI Stop hook 使用 `notify codex --title CLI完成 --codex-home <home>`，
-ServerChan 标题为 `codex@<hostname>`，企业微信标题为 `<hostname> CLI完成`。
-桌面端分别使用 `chatgpt-desktop@<hostname>` 和 `<hostname> ChatGPT Desktop完成`。
-hostname 由运行通知工具的主机取得，`--title` 仅控制企业微信标题部分。
-
-dt-w01 relay 还显式登记 Windows 原生桌面 home，其 Stop hook 按
-[独立 hook 配置说明](../../hosts/dt-w01/windows/codex/README.md) 手动复制，不进入 activation。
-该 home 不加入 Linux `home-directories`；回复通过 Windows 原生队列提交，
-完成结果由 Stop hook 通知，不提供企业微信实时过程流。
-
-`codex-list-sessions` 是读取同一清单的可执行命令，聚合所有 home，按 home 分组并显示
+`codex-list-sessions` 聚合所有声明的 Codex home，按 home 分组并显示
 目录、UUID、标题，默认交给 `$EDITOR` 查看，`--stdout` 输出到标准输出。
-从旧 alias 升级后，需要重新打开 shell，或执行一次 `unalias codex-list-sessions`。
-dt-w01 的 relay 使用通知里的 home；旧 token 回退到数据库查找。回复时只启动或复用所属 home 的 daemon，无需 app-server systemd 服务。
 
 ```nix
 {
