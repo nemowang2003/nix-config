@@ -1,0 +1,3 @@
+{...}: {
+  my.caddy.enable = true;
+}
