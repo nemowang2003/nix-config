@@ -13,4 +13,11 @@
       `[NativeLinks]::CreateSymbolicLink($source, $dest, 3)`.
     ''
   ];
+
+  home.file.".gemini/config/AGENTS.md".text = lib.mkAfter ''
+    When running Windows executables (such as `powershell.exe`) via `run_command`,
+    always redirect stdin from `/dev/null` (e.g. `powershell.exe -Command '...' < /dev/null`):
+    `run_command` allocates a PTY without terminal query replies, which causes WSL
+    ConPTY initialization to hang unless stdin is redirected.
+  '';
 }
