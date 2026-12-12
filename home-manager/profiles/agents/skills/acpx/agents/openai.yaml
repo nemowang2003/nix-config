@@ -1,0 +1,6 @@
+interface:
+  display_name: "acpx Delegate"
+  short_description: "Delegate explicitly requested tasks to other local ACP agents via acpx"
+
+policy:
+  allow_implicit_invocation: false
