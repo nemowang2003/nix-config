@@ -11,6 +11,7 @@
       pkgs = (getSystem cfg.arch).allModuleArgs.pkgs;
       specialArgs = {inherit self inputs hostname cfg;};
       modules = [
+        inputs.nix-homebrew.darwinModules.nix-homebrew
         ../darwin
         ../hosts/${hostname}/darwin
       ];
@@ -24,6 +25,19 @@
       modules = [
         ../nixos
         ../hosts/${hostname}/nixos
+      ];
+    };
+
+  mkGeneric = hostname: cfg:
+    lib.evalModules {
+      specialArgs = {
+        inherit self inputs hostname cfg;
+        system = cfg.arch;
+        pkgs = (getSystem cfg.arch).allModuleArgs.pkgs;
+      };
+      modules = [
+        ../generic
+        ../hosts/${hostname}/generic
       ];
     };
 
@@ -45,7 +59,7 @@ in {
       (hostname: cfg: mkDarwin hostname cfg)
       (
         lib.filterAttrs
-        (hostname: cfg: cfg.is-darwin)
+        (hostname: cfg: cfg.isDarwin)
         self.hosts
       );
 
@@ -54,7 +68,16 @@ in {
       (hostname: cfg: mkNixOS hostname cfg)
       (
         lib.filterAttrs
-        (hostname: cfg: cfg.is-linux && cfg.platform != "generic")
+        (hostname: cfg: cfg.isLinux && cfg.platform != "generic")
+        self.hosts
+      );
+
+    genericConfigurations =
+      lib.mapAttrs
+      (hostname: cfg: mkGeneric hostname cfg)
+      (
+        lib.filterAttrs
+        (_: cfg: cfg.platform == "generic")
         self.hosts
       );
 

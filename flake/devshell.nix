@@ -19,23 +19,16 @@
       data = self.sops.yaml;
       hook.mode = "copy";
     };
+    jq = lib.getExe pkgs.jq;
+    gh = lib.getExe pkgs.gh;
+    home-manager = lib.getExe pkgs.home-manager;
   in {
     packages.sops-yaml = sops-yaml.configFile;
 
     devshells.default = {
-      devshell.startup.sops-yaml.text = sops-yaml.shellHook;
+      packages = [pkgs.sops];
 
-      packages = with pkgs;
-        [
-          age
-          gh
-          home-manager
-          jq
-          sops
-        ]
-        ++ lib.optionals pkgs.stdenv.isDarwin [
-          inputs.darwin.packages.${system}.default
-        ];
+      devshell.startup.sops-yaml.text = sops-yaml.shellHook;
 
       env = [
         {
@@ -50,8 +43,8 @@
           category = "deployment";
           help = "home-manager switch";
           command = ''
-            set -x
-            home-manager switch --flake "$PRJ_ROOT" -b before-home-manager
+            set -euo pipefail
+            ${home-manager} switch --flake "$PRJ_ROOT" -b before-home-manager
           '';
         }
         {
@@ -59,29 +52,35 @@
           category = "deployment";
           help = "system rebuild + home-manager switch";
           command =
-            if pkgs.stdenv.isDarwin
+            if pkgs.stdenv.hostPlatform.isDarwin
             then ''
-              set -x
-              sudo darwin-rebuild switch --flake "$PRJ_ROOT" && hms
+              set -euo pipefail
+              sudo ${lib.getExe inputs.darwin.packages.${system}.default} switch --flake "$PRJ_ROOT" && hms
             ''
             else ''
-              set -x
+              set -euo pipefail
               if [[ -e /etc/NIXOS ]]; then
                 sudo nixos-rebuild switch --flake "$PRJ_ROOT" && hms
               else
-                echo "Generic Linux detected, skipping system rebuild..."
-                hms
+                sudo env "PATH=$PATH" "${lib.getExe self.packages.${system}.generic-rebuild}" switch --flake "$PRJ_ROOT" && hms
               fi
             '';
         }
         {
           name = "update";
           category = "deployment";
-          help = "nix flake update";
+          help = "update flake inputs, commit, and rebuild (requires a clean worktree)";
           command = ''
-            set -x
-            ${lib.optionalString pkgs.stdenv.isDarwin "ulimit -n 4096"}
-            nix flake update && rebuild
+            set -euo pipefail
+            cd "$PRJ_ROOT"
+            worktree_status="$(git status --porcelain --untracked-files=all)"
+            if [[ -n "$worktree_status" ]]; then
+              echo 'update: uncommitted changes; commit or stash them before updating.' >&2
+              exit 1
+            fi
+            nix flake update
+            git commit --verbose --all -m "update: $(date +%Y-%m-%d)"
+            rebuild
           '';
         }
         {
@@ -89,28 +88,13 @@
           category = "authentication";
           help = "gh ssh-key add";
           command = ''
-            set -x
-            set -e
-            nix eval "$PRJ_ROOT"#user-pubkeys --json | jq -r '.[]' | while read -r pubkey type comment; do
+            set -euo pipefail
+            nix eval "$PRJ_ROOT"#user-pubkeys --json | ${jq} -r '.[]' | while read -r pubkey type comment; do
               name="''${comment#*@}"
               key="$pubkey $type $comment"
-              gh ssh-key add - --title "$name" <<< "$key"
-              gh ssh-key add - --type signing --title "$name" <<< "$key"
+              ${gh} ssh-key add - --title "$name" <<< "$key"
+              ${gh} ssh-key add - --type signing --title "$name" <<< "$key"
             done
-          '';
-        }
-        {
-          name = "sops-edit-env";
-          category = "secrets";
-          help = "sops secrets/env/common.yaml / sops secrets/env/hosts/<hostname>.yaml";
-          command = ''
-            mkdir -p "$PRJ_ROOT/secrets/env/hosts"
-            set -x
-            if [[ $# -eq 0 ]]; then
-              sops "$PRJ_ROOT/secrets/env/common.yaml"
-            else
-              sops "$PRJ_ROOT/secrets/env/hosts/$1.yaml"
-            fi
           '';
         }
       ];

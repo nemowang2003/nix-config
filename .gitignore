@@ -1,2 +1,10 @@
 .direnv
+agents-temp/
+.venv/
+__pycache__/
+.ruff_cache/
+ruff.toml
+.pre-commit-config.yaml
 .sops.yaml
+.public-ips.json
+.public-ips.sha256
