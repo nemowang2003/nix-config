@@ -10,7 +10,9 @@
     [
       inputs.catppuccin.homeModules.catppuccin
       inputs.sops-nix.homeManagerModules.sops
+      inputs.llama-on-demand.homeManagerModules.default
     ]
+    ++ self.lib.collect-nix-files ./modules
     ++ self.lib.collect-nix-files ./profiles;
 
   targets.genericLinux.enable = cfg.platform == "generic";
@@ -24,7 +26,7 @@
   home = {
     username = cfg.user;
     homeDirectory =
-      if cfg.is-darwin
+      if cfg.isDarwin
       then "/Users/${cfg.user}"
       else "/home/${cfg.user}";
 
@@ -40,7 +42,7 @@
         tokei
         wget
       ]
-      ++ lib.optionals cfg.is-darwin [
+      ++ lib.optionals cfg.isDarwin [
         darwin.trash
       ];
 
@@ -53,7 +55,7 @@
         diff = "diff --color";
       }
       // (
-        if cfg.is-darwin
+        if cfg.isDarwin
         then {
           ls = "ls -G";
           rm = "trash";
@@ -66,9 +68,10 @@
     sessionVariables =
       {
         LESS = "-R";
+        LANG = lib.mkDefault "en_US.UTF-8";
         LS_COLORS = "di=1;36:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46:tw=30;42:ow=30;43";
       }
-      // lib.optionalAttrs cfg.is-darwin {
+      // lib.optionalAttrs cfg.isDarwin {
         LSCOLORS = "Gxfxcxdxbxegedabagacad";
       };
   };
