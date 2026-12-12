@@ -1,34 +1,19 @@
-{
-  lib,
-  pkgs,
-  cfg,
-  ...
-}: let
-  uv = lib.getExe pkgs.uv;
-in {
+{cfg, ...}: {
+  time.timeZone = "Asia/Shanghai";
+
+  nix.settings = {
+    substituters = ["https://cache.nixos-cuda.org/"];
+    trusted-public-keys = ["cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="];
+  };
+
   systemd = {
-    services.skyland-auto-sign = {
-      description = "Skyland Auto Sign Service";
-      after = ["network-online.target"];
-      wants = ["network-online.target"];
-
-      serviceConfig = {
-        Type = "oneshot";
-        User = cfg.user;
-        WorkingDirectory = "/home/${cfg.user}/skyland-auto-sign";
-        ExecStart = "${uv} run src/main.py";
-      };
-    };
-
-    timers.skyland-auto-sign = {
-      description = "Run Skyland Auto Sign daily";
-      wantedBy = ["timers.target"];
-      timerConfig = {
-        OnCalendar = "*-*-* 00:00:00";
-        Persistent = true;
-        Unit = "skyland-auto-sign.service";
-      };
-    };
+    # agent-wecom-relay is a Home Manager user service (see
+    # hosts/dt-w01/home-manager/default.nix). Linger is what lets that manager
+    # start at boot and keep running across WSL session teardown, e.g. for the
+    # independently managed user timers as well.
+    tmpfiles.rules = [
+      "f /var/lib/systemd/linger/${cfg.user} 0644 root root -"
+    ];
   };
 
   system.stateVersion = "25.05";
