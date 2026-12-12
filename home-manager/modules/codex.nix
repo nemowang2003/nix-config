@@ -90,7 +90,7 @@ in {
 
       reserved-home-names = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = ["openai" "forall" "list-sessions" "notify" "worker-mcp"];
+        default = ["openai" "forall" "list-sessions" "notify"];
         description = "Reserved home names whose codex-<name> commands conflict with the official home or helper commands. Extend this list when adding helpers.";
       };
 
@@ -292,7 +292,6 @@ in {
         packages = [codex-forall] ++ map (home: home.package) (lib.attrValues extra-homes);
         sessionVariables = {
           CODEX_HOME = lib.mkForce official-home;
-          AGENT_NOTIFY_HOMES = lib.concatStringsSep ":" cfg.home-directories;
         };
         file =
           lib.listToAttrs (map (name:

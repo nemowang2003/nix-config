@@ -3,14 +3,14 @@
   config,
   pkgs,
   lib,
-  cfg,
   ...
 }: let
   ccswitch-home = "${config.home.homeDirectory}/.codex-ccswitch";
 
-  # Agent-side LSP MCPs were removed. Keep their paths here so activation also
+  # Obsolete agent MCPs were removed. Keep their paths here so activation also
   # cleans mutable live configs from older generations.
   obsolete-agent-mcp-paths = [
+    ["mcp_servers" "codex-crosshome-subagent"]
     ["mcp_servers" "codex-worker"]
     ["mcp_servers" "nixd-lsp"]
     ["mcp_servers" "ruff-lsp"]
@@ -27,15 +27,13 @@
   };
   codex-list-sessions = pkgs.writeShellApplication {
     name = "codex-list-sessions";
-    runtimeInputs = [pkgs.jq pkgs.sqlite];
+    runtimeInputs = [pkgs.sqlite];
     text = ''
       if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --stdout ]; }; then
         echo 'usage: codex-list-sessions [--stdout]' >&2
         exit 2
       fi
-      registry="''${XDG_CONFIG_HOME:-${config.xdg.configHome}}/agent-notify/homes.json"
-      homes_text=$(jq -er 'if type == "array" and length > 0 and all(.[]; type == "string" and startswith("/")) then .[] else error("invalid Codex home registry") end' "$registry")
-      mapfile -t homes <<< "$homes_text"
+      homes=(${lib.escapeShellArgs config.my.codex.home-directories})
       list_sessions() {
         local codex_home database
         for codex_home in "''${homes[@]}"; do
@@ -55,25 +53,18 @@
       fi
     '';
   };
-  mk-hooks = codex-home: {
+  stop-hooks = {
     Stop = [
       {
         matcher = ".*";
         hooks = [
           {
             type = "command";
-            command = lib.escapeShellArgs (
-              [
-                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify)
-                "notify"
-                "codex"
-                "--title"
-                "CLI完成"
-                "--codex-home"
-                codex-home
-              ]
-              ++ lib.optional cfg.notify-wecom "--wecom-relay"
-            );
+            command = lib.escapeShellArgs [
+              (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify)
+              "notify"
+              "codex"
+            ];
             timeout = 3;
           }
         ];
@@ -81,13 +72,9 @@
     ];
   };
 in {
-  # Read on each invocation, so existing shells need not refresh sessionVariables.
-  xdg.configFile."agent-notify/homes.json".text = builtins.toJSON config.my.codex.home-directories;
-
   home.packages = [
     codex-list-sessions
     cc-switch
-    self.packages.${pkgs.stdenv.hostPlatform.system}.codex-worker-mcp
   ];
 
   my.codex = {
@@ -97,27 +84,7 @@ in {
     # Shared instructions come from `my.agents.context`; this option is only for
     # Codex-specific additions.
     skills.astra-orchestrator = ./skills/astra-orchestrator;
-    skills.codex-crosshome-subagent = ./skills/codex-crosshome-subagent;
-    contexts = [
-      ''
-        Use $codex-crosshome-subagent only when the user explicitly requests
-        delegation across CODEX_HOME directories. Use native sub-agent tools
-        for ordinary delegation.
-      ''
-    ];
     settings = {
-      mcp_servers.codex-crosshome-subagent = {
-        enabled = true;
-        tool_timeout_sec = 150;
-        # Keep tools deferred: CodeModeOnly would inline their full declarations.
-        # The explicit skill discovers the tools when needed.
-        omit_tools_from = ["direct"];
-        command = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.codex-worker-mcp;
-        args =
-          ["--codex-bin" (lib.getExe config.my.codex.package)]
-          ++ lib.concatMap (home: ["--backend" "${lib.removePrefix ".codex-" (baseNameOf home)}=${home}"])
-          config.my.codex.home-directories;
-      };
       otel.metrics_exporter = "none";
       approval_policy = "never";
       sandbox_mode = "danger-full-access";
@@ -158,12 +125,6 @@ in {
         ["profile"]
       ];
 
-    # agent-notify wiring. Turn completion is driven by the Stop hook (the
-    # legacy `notify` config key is slated for removal); agent-notify always
-    # exits 0 so it never blocks a turn. No SessionEnd hook: it fires on every
-    # teardown with a constant reason; stale route state can be removed with
-    # `agent-notify cleanup`, using Codex's thread database as source of truth.
-    hooks = mk-hooks "${config.home.homeDirectory}/.codex-openai";
-    hooks-for-home = mk-hooks;
+    hooks = stop-hooks;
   };
 }

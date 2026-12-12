@@ -156,10 +156,14 @@ in {
           hooks = [
             {
               type = "command";
-              command = lib.escapeShellArgs (
-                ["${claude-notify}/bin/agent-notify" "notify" "claude" "--agent" "claude" "--title" "Claude完成" "--require-transcript"]
-                ++ lib.optional cfg.notify-wecom "--wecom-relay"
-              );
+              command = lib.escapeShellArgs [
+                "${claude-notify}/bin/agent-notify"
+                "notify"
+                "claude"
+                "--agent"
+                "claude"
+                "--require-transcript"
+              ];
               timeout = 3;
             }
           ];

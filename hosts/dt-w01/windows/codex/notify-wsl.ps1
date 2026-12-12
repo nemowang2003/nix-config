@@ -67,9 +67,7 @@ try {
     $payload = $reader.ReadToEnd()
     $arguments = @(
         '-d', $Distribution, '-u', $WslUser, '--exec', $NotifyExecutable,
-        'notify', 'chatgpt-desktop', '--route', $Route,
-        '--title', $Title, '--require-transcript',
-        '--codex-home', (ConvertTo-WslDrivePath $CodexHome), '--wecom-relay'
+        'notify', 'chatgpt-desktop', '--route', $Route, '--require-transcript'
     )
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = Join-Path $env:WINDIR 'System32\wsl.exe'
