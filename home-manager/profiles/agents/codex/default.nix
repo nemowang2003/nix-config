@@ -5,8 +5,6 @@
   lib,
   ...
 }: let
-  ccswitch-home = "${config.home.homeDirectory}/.codex-ccswitch";
-
   # Obsolete agent MCPs were removed. Keep their paths here so activation also
   # cleans mutable live configs from older generations.
   obsolete-agent-mcp-paths = [
@@ -17,14 +15,6 @@
     ["mcp_servers" "rust-analyzer-lsp"]
     ["mcp_servers" "ty-lsp"]
   ];
-  cc-switch = pkgs.symlinkJoin {
-    name = "cc-switch-cli-${lib.getVersion pkgs.llm-agents.cc-switch-cli}";
-    paths = [pkgs.llm-agents.cc-switch-cli];
-    nativeBuildInputs = [pkgs.makeWrapper];
-    postBuild = ''
-      wrapProgram "$out/bin/cc-switch" --set CODEX_HOME ${lib.escapeShellArg ccswitch-home}
-    '';
-  };
   codex-list-sessions = pkgs.writeShellApplication {
     name = "codex-list-sessions";
     runtimeInputs = [pkgs.sqlite];
@@ -74,7 +64,6 @@
 in {
   home.packages = [
     codex-list-sessions
-    cc-switch
   ];
 
   my.codex = {

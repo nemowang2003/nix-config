@@ -1,49 +1,30 @@
 {
   config,
-  cfg,
   lib,
   pkgs,
   self,
   ...
 }: let
-  providers = {
-    tca = {
-      base-url = "http://10.198.20.38:3821";
-      model = "deepseek-v4-flash-local";
-    };
-    dacint = {
-      base-url = "https://dacintapi.de5.net";
-      model = "DeepSeek-V4.1-Flash-1017";
-    };
-  };
   native-claude = pkgs.llm-agents.claude-code;
   claude-tools = self.packages.${pkgs.stdenv.hostPlatform.system}.claude-code-tools;
   claude-notify = self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify;
-  # Like Codex's ~/.codex-openai, the official entry gets an explicit home
-  # instead of the shared ~/.claude default. Naming it here keeps the launcher,
-  # the upstream module and the published home list on one value.
+  # Like Codex's ~/.codex-openai and ~/.codex-ccswitch, keep the official home
+  # separate from ~/.claude and dedicate ~/.claude-ccswitch to cc-switch-cli.
   official-home = "${config.home.homeDirectory}/.claude-anthropic";
-  mk-launcher = command: home: key:
+  ccswitch-home = "${config.home.homeDirectory}/.claude-ccswitch";
+  mk-launcher = command: home: extra-env:
     pkgs.writeShellScriptBin command ''
-      ${lib.optionalString (key != null) ''
-        case "''${1:-}" in
-          daemon|auth|--help|-h|--version|-v) ;;
-          *)
-            if [ ! -r ${lib.escapeShellArg key} ]; then
-              echo ${lib.escapeShellArg "${command}: missing API key (requires trusted host secrets)"} >&2
-              exit 1
-            fi
-            ;;
-        esac
-      ''}
+      ${extra-env}
       exec ${claude-tools}/bin/claude-daemon \
         --config-dir ${lib.escapeShellArg home} \
         --claude-bin ${lib.getExe native-claude} \
         --version ${lib.escapeShellArg native-claude.version} launch -- "$@"
     '';
-  claude-launcher = mk-launcher "claude" official-home null;
-  provider-home = name: "${config.home.homeDirectory}/.claude-${name}";
-  secret-path = name: "${config.xdg.configHome}/claude-code/${name}-api-key";
+  claude-launcher = mk-launcher "claude" official-home "";
+  claude-ccswitch-launcher = mk-launcher "claude-ccswitch" ccswitch-home ''
+    export CLAUDE_CODE_EFFORT_LEVEL="''${CLAUDE_CODE_EFFORT_LEVEL:-auto}"
+    export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS="''${CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS:-1}"
+  '';
   json-format = pkgs.formats.json {};
   theme-slug = "catppuccin-${config.catppuccin.flavor}";
   theme-file =
@@ -54,35 +35,25 @@
         -f ${./claude-code-theme.jq} \
         ${config.catppuccin.sources.palette}/palette.json > "$out"
     '';
-  claude-homes = [official-home] ++ map provider-home (lib.attrNames providers);
-  provider-settings = name: provider:
-    lib.recursiveUpdate config.programs.claude-code.settings {
-      inherit (provider) model;
-      apiKeyHelper = lib.escapeShellArgs [(lib.getExe' pkgs.coreutils "cat") (secret-path name)];
+  claude-homes = [official-home ccswitch-home];
+  ccswitch-static-settings =
+    json-format.generate "claude-code-ccswitch-settings.json"
+    (lib.recursiveUpdate config.programs.claude-code.settings {
       env = {
-        ANTHROPIC_BASE_URL = provider.base-url;
-        ANTHROPIC_API_KEY = "";
-        ANTHROPIC_AUTH_TOKEN = "";
-        CLAUDE_CODE_OAUTH_TOKEN = "";
-        CLAUDE_CODE_USE_BEDROCK = "0";
-        CLAUDE_CODE_USE_VERTEX = "0";
-        CLAUDE_CODE_USE_FOUNDRY = "0";
-        ANTHROPIC_DEFAULT_OPUS_MODEL = provider.model;
-        ANTHROPIC_DEFAULT_SONNET_MODEL = provider.model;
-        ANTHROPIC_DEFAULT_HAIKU_MODEL = provider.model;
-        # These gateways do not implement Claude's effort/context extensions.
+        # Third-party Anthropic-compatible gateways (e.g. dacint) reject
+        # output_config.effort and experimental beta headers.
         CLAUDE_CODE_EFFORT_LEVEL = "auto";
         CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
       };
-    };
+    });
 in {
-  # The relay and agent-notify need every config directory that can own a
-  # session, so publish the same list they use for themes.
+  # Consumers (acpx, cc-connect, checks) read every config directory that can
+  # own a Claude Code session.
   my.claude.home-directories = claude-homes;
 
   # Shared agent instructions become each config directory's global memory file.
-  # The official directory is handled by the upstream option; provider homes get
-  # the same content because they never read the official directory.
+  # The official directory is handled by the upstream option; ccswitch gets the
+  # same content because it never reads the official directory.
   programs.claude-code.context = config.my.agents.context-text;
   programs.claude-code.skills = config.my.agents.skills;
 
@@ -172,62 +143,47 @@ in {
     };
   };
 
-  # Only credentials are secret. Settings contain a helper command that reads
-  # the materialized key at runtime, including in background workers.
-  my.secrets.files = lib.mapAttrs' (name: _:
-    lib.nameValuePair "claude-code-${name}-api-key" {
-      scope = "trusted";
-      file = "claude-code-${name}.json";
-      format = "json";
-      key = "api-key";
-      path = secret-path name;
-      mode = "0600";
-      enable = cfg.trusted;
-    })
-  providers;
-
   home.file =
-    lib.mapAttrs' (name: provider:
-      lib.nameValuePair "${provider-home name}/settings.json" {
-        source = json-format.generate "claude-code-${name}-settings.json" (provider-settings name provider);
-      })
-    providers
-    // lib.concatMapAttrs (provider-name: _:
-      lib.mapAttrs' (name: source:
-        lib.nameValuePair "${provider-home provider-name}/skills/${name}" {inherit source;})
-      config.my.agents.skills)
-    providers
+    lib.mapAttrs' (name: source:
+      lib.nameValuePair "${ccswitch-home}/skills/${name}" {inherit source;})
+    config.my.agents.skills
     // lib.genAttrs (map (home: "${home}/themes/${theme-slug}.json") claude-homes) (_: {
       source = theme-file;
     })
-    // lib.optionalAttrs (config.my.agents.context-text != "") (
-      # The official config directory is written by programs.claude-code.context;
-      # defining it here too would concatenate the same text twice, because
-      # `text` merges as lines. Provider homes never read the official
-      # directory, so they need their own copy.
-      lib.genAttrs (map (home: "${home}/CLAUDE.md") (map provider-home (lib.attrNames providers))) (_: {
-        text = config.my.agents.context-text;
-      })
-    );
+    // lib.optionalAttrs (config.my.agents.context-text != "") {
+      "${ccswitch-home}/CLAUDE.md".text = config.my.agents.context-text;
+    };
 
-  xdg.configFile."claude-code/homes.json".source = json-format.generate "claude-homes.json" (
-    [
-      {
-        name = "anthropic";
-        home = official-home;
-        command = "${config.home.profileDirectory}/bin/claude";
-      }
-    ]
-    ++ lib.mapAttrsToList (name: _: {
-      inherit name;
-      home = provider-home name;
-      command = "${config.home.profileDirectory}/bin/claude-${name}";
-    })
-    providers
+  # Keep ~/.claude-ccswitch/settings.json mutable so `cc-switch --app claude`
+  # owns provider URLs, tokens, and model env vars while activation keeps
+  # shared UI, permissions, statusLine, and Stop hook settings in sync.
+  home.activation.mutable-claude-ccswitch-settings = lib.hm.dag.entryAfter ["linkGeneration"] (
+    lib.hm.generators.mkImpureConfigMerger {
+      inherit pkgs;
+      path = "${ccswitch-home}/settings.json";
+      format = "json";
+      empty = "{}";
+      mode = "600";
+      staticSettings = ccswitch-static-settings;
+      jqOperation = "$dynamic * $static";
+    }
   );
 
-  home.packages =
-    [claude-tools]
-    ++ lib.mapAttrsToList (name: _: mk-launcher "claude-${name}" (provider-home name) (secret-path name))
-    providers;
+  xdg.configFile."claude-code/homes.json".source = json-format.generate "claude-homes.json" [
+    {
+      name = "anthropic";
+      home = official-home;
+      command = "${config.home.profileDirectory}/bin/claude";
+    }
+    {
+      name = "ccswitch";
+      home = ccswitch-home;
+      command = "${config.home.profileDirectory}/bin/claude-ccswitch";
+    }
+  ];
+
+  home.packages = [
+    claude-tools
+    claude-ccswitch-launcher
+  ];
 }

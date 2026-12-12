@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ## 核对可用代理
 
-运行 `acpx config show` 查看已声明的 `agents` 名称（例如 `codex-openai`、`codex-wcy`、`codex-ccswitch`、`claude-anthropic`、`claude-tca`、`claude-dacint`、`agy`）。
+运行 `acpx config show` 查看已声明的 `agents` 名称（例如 `codex-openai`、`codex-wcy`、`codex-ccswitch`、`claude-anthropic`、`claude-ccswitch`、`agy`）。
 
 ## 调用方式
 

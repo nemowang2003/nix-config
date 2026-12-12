@@ -25,7 +25,8 @@
   config.my.codex.home-directories);
 
   claude-targets = builtins.listToAttrs (map (home: let
-    name = "claude-${lib.removePrefix ".claude-" (baseNameOf home)}";
+    suffix = lib.removePrefix ".claude-" (baseNameOf home);
+    name = "claude-${suffix}";
   in
     lib.nameValuePair name {
       type = "claudecode";
@@ -33,9 +34,14 @@
         work_dir = user-home;
         cmd = lib.getExe pkgs.llm-agents.claude-code;
         mode = "bypassPermissions";
-        env = {
-          CLAUDE_CONFIG_DIR = home;
-        };
+        env =
+          {
+            CLAUDE_CONFIG_DIR = home;
+          }
+          // lib.optionalAttrs (suffix == "ccswitch") {
+            CLAUDE_CODE_EFFORT_LEVEL = "auto";
+            CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
+          };
       };
     })
   config.my.claude.home-directories);

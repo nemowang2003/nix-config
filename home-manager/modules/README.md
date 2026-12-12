@@ -136,11 +136,13 @@ PATH 中辅助命令的后缀；新增辅助命令时扩展此列表，避免覆
 跨代理/跨 home 委派统一由 [acpx profile](../profiles/agents/acpx.nix) 与显式 `acpx` 技能承担；activation 同时清理旧 `mcp_servers.codex-crosshome-subagent`、`mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
 认证、session、运行时模型选择和自行安装的 plugins/skills 各自独立，不复制其他 home 的运行时文件。
 WCY 仅声明空 home，使用公共配置与默认 OpenAI provider。
-`codex-ccswitch` 使用 `~/.codex-ccswitch`，由 `llm-agents` 的 `cc-switch-cli`
-管理 provider、模型和认证。安装的 `cc-switch` 启动器也固定设置这个 `CODEX_HOME`，
-例如 `cc-switch --app codex provider list`；切换后运行 `codex-ccswitch`。
-此 home 不声明 provider、模型或 model catalog，也不继承旧字段清理，避免 activation
-覆盖 CCSwitch 的配置。
+`codex-ccswitch`（`~/.codex-ccswitch`）与 `claude-ccswitch`（`~/.claude-ccswitch`）共同由
+`llm-agents` 的 `cc-switch-cli` 管理 provider、模型和认证。安装的 `cc-switch` 启动器同时固定
+`CODEX_HOME=~/.codex-ccswitch` 与 `CLAUDE_CONFIG_DIR=~/.claude-ccswitch`，例如
+`cc-switch --app codex provider list` 或 `cc-switch --app claude provider list`；切换后分别运行
+`codex-ccswitch` 或 `claude-ccswitch`。
+`~/.claude-ccswitch/settings.json` 通过 `mkImpureConfigMerger` 保持可写，activation 只合入共享
+UI/权限/hooks 设置，保留 `cc-switch` 写入的 provider、模型和认证字段。
 
 `codex-forall` 按官方 home、额外 home 名称排序的顺序调用各启动器，原样传递参数，
 并复用 Codex 的 zsh 补全。每个命令执行一次，某个失败后仍执行其余命令；

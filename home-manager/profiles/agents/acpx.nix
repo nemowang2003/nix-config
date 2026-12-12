@@ -35,6 +35,10 @@
       inherit name cmd;
       package = pkgs.writeShellScriptBin cmd ''
         export CLAUDE_CONFIG_DIR=${lib.escapeShellArg home}
+        ${lib.optionalString (suffix == "ccswitch") ''
+          export CLAUDE_CODE_EFFORT_LEVEL="''${CLAUDE_CODE_EFFORT_LEVEL:-auto}"
+          export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS="''${CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS:-1}"
+        ''}
         exec ${claude-acp} "$@"
       '';
     })
