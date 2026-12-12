@@ -123,10 +123,10 @@
             python - ${manifest} <<'PY'
             import json, pathlib, shlex, sys
             for entry in json.load(open(sys.argv[1])):
-                tokens = shlex.split(pathlib.Path(entry["script"]).read_text())
-                assert tokens.count("--config-dir") == 1, entry
-                assert tokens[tokens.index("--config-dir") + 1] == entry["expected"], entry
-                assert tokens[tokens.index("exec") + 1].endswith("/bin/claude-daemon"), entry
+                text = pathlib.Path(entry["script"]).read_text()
+                tokens = shlex.split(text)
+                assert f"CLAUDE_CONFIG_DIR={entry['expected']}" in tokens, entry
+                assert tokens[tokens.index("exec") + 1].endswith("/bin/claude"), entry
             PY
             touch "$out"
           '';

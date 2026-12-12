@@ -14,11 +14,9 @@
   ccswitch-home = "${config.home.homeDirectory}/.claude-ccswitch";
   mk-launcher = command: home: extra-env:
     pkgs.writeShellScriptBin command ''
+      export CLAUDE_CONFIG_DIR=${lib.escapeShellArg home}
       ${extra-env}
-      exec ${claude-tools}/bin/claude-daemon \
-        --config-dir ${lib.escapeShellArg home} \
-        --claude-bin ${lib.getExe native-claude} \
-        --version ${lib.escapeShellArg native-claude.version} launch -- "$@"
+      exec ${lib.getExe native-claude} "$@"
     '';
   claude-launcher = mk-launcher "claude" official-home "";
   claude-ccswitch-launcher = mk-launcher "claude-ccswitch" ccswitch-home ''
