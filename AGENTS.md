@@ -10,7 +10,7 @@ This repository is a Nix flake for personal machine configuration across macOS, 
 - `darwin/`, `nixos/`, `generic/`, and `home-manager/` contain shared modules and profiles.
 - `generic/modules/` declares generic system options and builds the nix.conf/activation package; `generic/profiles/` provides the default generic Linux configuration; `hosts/<hostname>/generic/` overrides it per host.
 - `packages/` is loaded by `flake/packages.nix` via `inputs.haumea.lib.load`, with `loader = loaders.callPackage` and `transformer = self.lib.haumea.force-shallow-transformer` (defined in `lib/haumea.nix`): a top-level `.nix` file becomes a package, and a directory must contain `default.nix` (which is exported; other files are loaded but not exported). The result is the flake's `packages` output; modules reach it through `self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` rather than a nixpkgs overlay.
-- Standalone reusable applications live in separate repositories with flake inputs (`agent-notify`, `audio-transcribe`, `diffusion`, `ja2zh-srt`, `llama-on-demand`, `subsonic-middleware`); host installation and service choices stay under `hosts/`. Python flake inputs use `uv2nix` and share the root `pyproject-nix`, `uv2nix`, and `pyproject-build-systems` inputs via `follows`. Keep only small, configuration-coupled local utilities and thin upstream packages in `packages/<name>/` (`2fa`, `acpx`, `cc-connect`, `generic-rebuild`, `rdp-active`, `wsl-windows-path`), with `default.nix` as the Nix entrypoint; shell tools keep their script in `main.sh`. Do not add large standalone business applications or a root uv workspace back into `nix-config`.
+- Standalone reusable applications live in separate repositories with flake inputs (`agent-history`, `agent-notify`, `audio-transcribe`, `diffusion`, `ja2zh-srt`, `llama-on-demand`, `subsonic-middleware`); host installation and service choices stay under `hosts/`. Python flake inputs use `uv2nix` and share the root `pyproject-nix`, `uv2nix`, and `pyproject-build-systems` inputs via `follows`. Keep only small, configuration-coupled local utilities and thin upstream packages in `packages/<name>/` (`2fa`, `acpx`, `cc-connect`, `generic-rebuild`, `rdp-active`, `wsl-windows-path`), with `default.nix` as the Nix entrypoint; shell tools keep their script in `main.sh`. Do not add large standalone business applications or a root uv workspace back into `nix-config`.
 - Put zsh completions in `packages/<name>/_<command>`, using `#compdef <command>` and a named completion function, and install them with `installShellFiles`.
 - `home-manager/modules/` declares private Home Manager options and shared glue, such as `my.*`.
 - `home-manager/profiles/` contains concrete program, language, and secret profiles.
@@ -90,7 +90,7 @@ nix flake check
 ```
 
 `flake/checks.nix` automatically collects each package's `passthru.tests` as
-`<package>-<test>`. External Python applications (`agent-notify`, `audio-transcribe`,
+`<package>-<test>`. External Python applications (`agent-history`, `agent-notify`, `audio-transcribe`,
 `llama-on-demand`) maintain their own `uv.lock` and unit tests in their repositories.
 Build changed packages separately to verify their final wrappers and assets.
 

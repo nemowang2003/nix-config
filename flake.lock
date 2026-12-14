@@ -1,5 +1,34 @@
 {
   "nodes": {
+    "agent-history": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "pyproject-build-systems": [
+          "pyproject-build-systems"
+        ],
+        "pyproject-nix": [
+          "pyproject-nix"
+        ],
+        "uv2nix": [
+          "uv2nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797255584,
+        "narHash": "sha256-Hj6lx0cfq3Kd9seKimKc8mqsBRiiDIQ+9ySGP5DZ4B8=",
+        "owner": "nemowang2003",
+        "repo": "agent-history",
+        "rev": "b5b797b609857648db4ded7dab928c916051f108",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nemowang2003",
+        "repo": "agent-history",
+        "type": "github"
+      }
+    },
     "agent-notify": {
       "inputs": {
         "nixpkgs": [
@@ -831,6 +860,7 @@
     },
     "root": {
       "inputs": {
+        "agent-history": "agent-history",
         "agent-notify": "agent-notify",
         "audio-transcribe": "audio-transcribe",
         "catppuccin": "catppuccin",

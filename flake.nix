@@ -57,6 +57,12 @@
 
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    agent-history.url = "github:nemowang2003/agent-history";
+    agent-history.inputs.nixpkgs.follows = "nixpkgs";
+    agent-history.inputs.pyproject-nix.follows = "pyproject-nix";
+    agent-history.inputs.uv2nix.follows = "uv2nix";
+    agent-history.inputs.pyproject-build-systems.follows = "pyproject-build-systems";
+
     agent-notify.url = "github:nemowang2003/agent-notify";
     agent-notify.inputs.nixpkgs.follows = "nixpkgs";
     agent-notify.inputs.pyproject-nix.follows = "pyproject-nix";

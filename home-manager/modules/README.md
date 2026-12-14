@@ -174,7 +174,7 @@ codex-forall app-server daemon update --from-cli --yes
 `homes.<名称>.removed-paths`、`profile-removed-paths` 分别清理官方配置、额外 home 配置和
 普通 profile 的旧路径。旧 profile 的模型偏好和历史如何迁移，也由用户手动决定。
 
-只读 `home-directories` 列出所有 home 的绝对路径，供 `codex-list-sessions`、
+只读 `home-directories` 列出所有 home 的绝对路径，供 `agent-history`、
 `acpx` 和 dt-w01 的 `cc-connect` 服务使用。
 
 Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerChan 通知
@@ -192,8 +192,10 @@ Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerCh
 从 `secrets/hosts/dt-w01/cc-connect.json` 映射各 `harness × home` 智能机器人，每个机器人仅绑定
 单一联系人（默认 `nemo`，读取 `$XDG_CONFIG_HOME/contacts/wecom/<contact>`）。
 
-`codex-list-sessions` 聚合所有声明的 Codex home，按 home 分组并显示
-目录、UUID、标题，默认交给 `$EDITOR` 查看，`--stdout` 输出到标准输出。
+多 home 会话浏览、恢复与删除由独立仓库 `nemowang2003/agent-history` 承担，
+[history.nix](../profiles/agents/history.nix) 根据 `my.codex.home-directories`
+与 `my.claude.home-directories` 生成 `~/.config/agent-history/config.toml`（也支持
+`agent-history --auto` 自动扫描 `~/.codex*` 与 `~/.claude*`）。
 
 ```nix
 {

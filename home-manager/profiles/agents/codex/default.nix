@@ -16,34 +16,6 @@
     ["mcp_servers" "rust-analyzer-lsp"]
     ["mcp_servers" "ty-lsp"]
   ];
-  codex-list-sessions = pkgs.writeShellApplication {
-    name = "codex-list-sessions";
-    runtimeInputs = [pkgs.sqlite];
-    text = ''
-      if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --stdout ]; }; then
-        echo 'usage: codex-list-sessions [--stdout]' >&2
-        exit 2
-      fi
-      homes=(${lib.escapeShellArgs config.my.codex.home-directories})
-      list_sessions() {
-        local codex_home database
-        for codex_home in "''${homes[@]}"; do
-          database="$codex_home/state_5.sqlite"
-          if [ -f "$database" ]; then
-            printf '%s\n' "$codex_home"
-            sqlite3 -readonly -header -column "$database" \
-              "SELECT id, cwd, title FROM threads ORDER BY updated_at DESC;"
-          fi
-        done
-      }
-      if [ "''${1:-}" = --stdout ]; then
-        list_sessions
-      else
-        read -r -a editor <<< "''${EDITOR:-vi}"
-        list_sessions | "''${editor[@]}"
-      fi
-    '';
-  };
   cc-connect-enabled = hostname == "dt-w01";
   mk-stop-hooks = codex-home: let
     project = "codex-${lib.removePrefix ".codex-" (baseNameOf codex-home)}";
@@ -79,10 +51,6 @@
     ];
   };
 in {
-  home.packages = [
-    codex-list-sessions
-  ];
-
   my.codex = {
     enable = true;
     enableMcpIntegration = true;
