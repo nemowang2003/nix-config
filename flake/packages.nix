@@ -32,11 +32,8 @@
         loader = inputs.haumea.lib.loaders.callPackage;
         transformer = self.lib.haumea.force-shallow-transformer;
       })
-      // inputs.agent-tools.lib.mkPackages {
-        inherit pkgs;
-        claudePackage = pkgs.llm-agents.claude-code;
-      }
       // {
+        agent-notify = inputs.agent-notify.lib.mkPackage {inherit pkgs;};
         audio-transcribe = inputs.audio-transcribe.lib.mkPackage {inherit pkgs;};
         llama-on-demand = inputs.llama-on-demand.lib.mkPackage {inherit pkgs;};
         ja2zh-srt = inputs.ja2zh-srt.lib.mkPackage {inherit pkgs;};

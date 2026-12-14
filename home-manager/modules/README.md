@@ -122,16 +122,15 @@ homes、Claude 配置目录和 Antigravity CLI 生成稳定路径的 ACP 包装�
 `my.codex.settings` 等顶层声明默认写入官方 home，并作为额外 home 的公共声明来源。
 activation 只维护声明的配置，不检查、猜测或迁移旧 home，也不搬动旧 profile。
 已有 home 的迁移由用户先手动运行
-`codex-home-migrate`（来自独立仓库 `nemowang2003/agent-tools`），明确指定源与目标。
-该工具只通过 `nix run .#codex-home-migrate` 使用，不安装进 Home Manager 或 devshell PATH。
+`codex-home-migrate`（独立仓库 `nemowang2003/codex-home-migrate`，不作为本仓库 flake input），明确指定源与目标，
+直接通过 `nix run github:nemowang2003/codex-home-migrate` 按需运行。
 
 新增 home 只需声明 `my.codex.homes.<名称> = {};`，即生成 `codex-<名称>` 命令，
 固定设置 `CODEX_HOME=~/.codex-<名称>` 后调用原始 Codex 二进制，并复用 `codex` 的 zsh 补全。
 名称使用小写字母、数字和连字符；`openai` 保留给官方 home。
 `reserved-home-names` 还保留 `forall`、`list-sessions`、`notify` 等
 PATH 中辅助命令的后缀；新增辅助命令时扩展此列表，避免覆盖启动器。
-`agent-notify` 保留在 PATH 中，用于 Stop hook 通知与手动 `drain`；
-`codex-home-migrate` 仅供手动通过 `nix run` 运行，不安装进 PATH，也不占用 home 名称。
+`agent-notify`（独立仓库 `nemowang2003/agent-notify`）保留在 PATH 中，用于 Stop hook 通知与手动 `drain`。
 每个额外 home 继承声明的 instructions、skills、rules、MCP、配置与普通 profiles。
 跨代理/跨 home 委派统一由 [acpx profile](../profiles/agents/acpx.nix) 与显式 `acpx` 技能承担；activation 同时清理旧 `mcp_servers.codex-crosshome-subagent`、`mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
 认证、session、运行时模型选择和自行安装的 plugins/skills 各自独立，不复制其他 home 的运行时文件。
@@ -167,8 +166,8 @@ codex-forall app-server daemon update --from-cli --yes
 `~/.codex` 全局配置识别为 project-local 配置。Codex 0.162.1 只跳过与当前
 `CODEX_HOME` 相同的 `.codex`；受信任的项目层仍可覆盖模型设置并发现 hooks。
 因此迁移后应让旧 `~/.codex` 不再承载全局配置，也不保留兼容 symlink。
-详细原因、版本化源码与迁移工具的适用范围见 `nemowang2003/agent-tools` 中
-`packages/codex-home-migrate/README.md`。
+详细原因、版本化源码与迁移工具的适用范围见独立仓库 `nemowang2003/codex-home-migrate` 的
+`README.md`。
 
 主 TOML 与 profile TOML 在 activation 时逐字段合并，保留声明中未提及的
 运行时数据；删除声明不会自动清除已有字段。`removed-paths`、

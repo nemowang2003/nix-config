@@ -57,11 +57,11 @@
 
     llm-agents.url = "github:numtide/llm-agents.nix";
 
-    agent-tools.url = "github:nemowang2003/agent-tools";
-    agent-tools.inputs.nixpkgs.follows = "nixpkgs";
-    agent-tools.inputs.pyproject-nix.follows = "pyproject-nix";
-    agent-tools.inputs.uv2nix.follows = "uv2nix";
-    agent-tools.inputs.pyproject-build-systems.follows = "pyproject-build-systems";
+    agent-notify.url = "github:nemowang2003/agent-notify";
+    agent-notify.inputs.nixpkgs.follows = "nixpkgs";
+    agent-notify.inputs.pyproject-nix.follows = "pyproject-nix";
+    agent-notify.inputs.uv2nix.follows = "uv2nix";
+    agent-notify.inputs.pyproject-build-systems.follows = "pyproject-build-systems";
 
     audio-transcribe.url = "github:nemowang2003/audio-transcribe";
     audio-transcribe.inputs.nixpkgs.follows = "nixpkgs";

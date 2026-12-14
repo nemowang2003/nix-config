@@ -44,7 +44,7 @@ nix eval .#checks.aarch64-darwin --apply builtins.attrNames --json
 nix eval '.#homeConfigurations."nemo@nb-d01".config.home.stateVersion'
 ```
 
-Agent 运行时 Python 工具（`agent-notify`、`claude-code-tools`、`codex-home-migrate`）以及其它独立应用
+Agent 通知工具（`agent-notify`）以及其它独立应用
 （`audio-transcribe`、`llama-on-demand`、`diffusion`、`ja2zh-srt`、`subsonic-middleware`）
 均维护在各自仓库和 `uv.lock` 中，通过 flake inputs 引入，并用 `follows` 共享本仓库声明的
 `nixpkgs`、`pyproject-nix`、`uv2nix` 和 `pyproject-build-systems` 输入。

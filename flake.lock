@@ -1,6 +1,6 @@
 {
   "nodes": {
-    "agent-tools": {
+    "agent-notify": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
@@ -16,16 +16,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797175026,
-        "narHash": "sha256-qHT2byFGY3IPMYR0+DHKcSUkWhsUqn9D2R0dVPly78U=",
+        "lastModified": 1797254609,
+        "narHash": "sha256-sqVjA3AWWkYi+IKh6VhqXhXgQ7OrkCV+a1cH9S6oEFI=",
         "owner": "nemowang2003",
-        "repo": "agent-tools",
-        "rev": "b562ab623fc2c4fc98ddfe0ab4c89acce1a1c30f",
+        "repo": "agent-notify",
+        "rev": "c72668f9bcbf68c78fb59fc89428f7e5233b2567",
         "type": "github"
       },
       "original": {
         "owner": "nemowang2003",
-        "repo": "agent-tools",
+        "repo": "agent-notify",
         "type": "github"
       }
     },
@@ -831,7 +831,7 @@
     },
     "root": {
       "inputs": {
-        "agent-tools": "agent-tools",
+        "agent-notify": "agent-notify",
         "audio-transcribe": "audio-transcribe",
         "catppuccin": "catppuccin",
         "darwin": "darwin",

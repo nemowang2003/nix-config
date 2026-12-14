@@ -7,7 +7,6 @@
   ...
 }: let
   native-claude = pkgs.llm-agents.claude-code;
-  claude-tools = self.packages.${pkgs.stdenv.hostPlatform.system}.claude-code-tools;
   claude-notify = self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify;
   cc-connect-enabled = hostname == "dt-w01";
   mk-stop-hooks = project: {
@@ -152,9 +151,8 @@ in {
       env.DISABLE_UPDATES = "1";
       statusLine = {
         type = "command";
-        command = "${claude-tools}/bin/claude-statusline";
-        padding = 1;
-        refreshInterval = 5;
+        command = lib.getExe pkgs.llm-agents.ccstatusline;
+        padding = 0;
       };
       hooks = mk-stop-hooks "claude-anthropic";
     };
@@ -186,21 +184,8 @@ in {
     }
   );
 
-  xdg.configFile."claude-code/homes.json".source = json-format.generate "claude-homes.json" [
-    {
-      name = "anthropic";
-      home = official-home;
-      command = "${config.home.profileDirectory}/bin/claude";
-    }
-    {
-      name = "ccswitch";
-      home = ccswitch-home;
-      command = "${config.home.profileDirectory}/bin/claude-ccswitch";
-    }
-  ];
-
   home.packages = [
-    claude-tools
+    pkgs.llm-agents.ccstatusline
     claude-ccswitch-launcher
   ];
 }
