@@ -1,5 +1,5 @@
 {pkgs, ...}:
-pkgs.writeShellScriptBin "rdp-active" ''
+pkgs.writeShellScriptBin "desktop-active" ''
   query_file=${./query.ps1}
   ${builtins.readFile ./main.sh}
 ''

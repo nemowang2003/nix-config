@@ -25,7 +25,7 @@ in {
       inherit pkgs;
       cudaSupport = true;
     })
-    self.packages.${pkgs.stdenv.hostPlatform.system}.rdp-active
+    self.packages.${pkgs.stdenv.hostPlatform.system}.desktop-active
   ];
 
   # zshenv covers interactive SSH shells and non-interactive SSH commands.
