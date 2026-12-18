@@ -259,6 +259,179 @@ in {
             else "($dynamic * $static) | delpaths(${builtins.toJSON removed-paths})";
         }
       );
+
+    trust-codex-hooks-script = pkgs.writers.writePython3 "trust-codex-hooks" {} ''
+      import json
+      import os
+      import subprocess
+      import sys
+      from pathlib import Path
+
+
+      def query_user_hooks(codex_bin: str, home_dir: Path) -> list[dict]:
+          env = dict(os.environ, CODEX_HOME=str(home_dir))
+          proc = subprocess.Popen(
+              [codex_bin, "app-server"],
+              cwd=str(home_dir),
+              env=env,
+              stdin=subprocess.PIPE,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.DEVNULL,
+              text=True,
+          )
+          assert proc.stdin is not None and proc.stdout is not None
+          try:
+              for req in (
+                  {
+                      "jsonrpc": "2.0",
+                      "id": 1,
+                      "method": "initialize",
+                      "params": {
+                          "clientInfo": {
+                              "name": "hm-trust-codex-hooks",
+                              "version": "0.1",
+                          },
+                          "capabilities": {"experimentalApi": True},
+                      },
+                  },
+                  {"jsonrpc": "2.0", "method": "initialized"},
+                  {"jsonrpc": "2.0", "id": 2, "method": "hooks/list", "params": {}},
+              ):
+                  proc.stdin.write(json.dumps(req) + "\n")
+              proc.stdin.flush()
+
+              hooks_path = str(home_dir / "hooks.json")
+              for line in proc.stdout:
+                  try:
+                      obj = json.loads(line)
+                  except ValueError:
+                      continue
+                  if obj.get("id") != 2:
+                      continue
+                  result = obj.get("result") or {}
+                  found: list[dict] = []
+                  for group in result.get("data") or []:
+                      for item in group.get("hooks") or []:
+                          if (
+                              item.get("source") == "user"
+                              and item.get("sourcePath") == hooks_path
+                              and item.get("key")
+                              and item.get("currentHash")
+                          ):
+                              found.append(item)
+                  return found
+              return []
+          finally:
+              proc.terminate()
+              try:
+                  proc.wait(timeout=3)
+              except subprocess.TimeoutExpired:
+                  proc.kill()
+                  proc.wait()
+
+
+      def load_toml(yj_bin: str, config_path: Path) -> dict:
+          if not config_path.is_file():
+              return {}
+          res = subprocess.run(
+              [yj_bin, "-tj"],
+              input=config_path.read_text(encoding="utf-8"),
+              text=True,
+              capture_output=True,
+              check=True,
+          )
+          data = json.loads(res.stdout)
+          return data if isinstance(data, dict) else {}
+
+
+      def save_toml(yj_bin: str, config_path: Path, data: dict) -> None:
+          res = subprocess.run(
+              [yj_bin, "-jt"],
+              input=json.dumps(data, ensure_ascii=False),
+              text=True,
+              capture_output=True,
+              check=True,
+          )
+          tmp = config_path.with_name(f".{config_path.name}.trust-tmp")
+          fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+          with os.fdopen(fd, "w", encoding="utf-8") as handle:
+              handle.write(res.stdout)
+          os.replace(tmp, config_path)
+
+
+      def main() -> None:
+          codex_bin, yj_bin, *homes = sys.argv[1:]
+          for home_str in homes:
+              home_dir = Path(home_str)
+              hooks_file = home_dir / "hooks.json"
+              if not hooks_file.is_symlink():
+                  continue
+              try:
+                  target = str(hooks_file.resolve())
+              except OSError:
+                  continue
+              # Only auto-trust declarative hooks managed in the Nix store.
+              if not target.startswith("/nix/store/"):
+                  continue
+
+              user_hooks = query_user_hooks(codex_bin, home_dir)
+              if not user_hooks:
+                  continue
+
+              config_path = home_dir / "config.toml"
+              data = load_toml(yj_bin, config_path)
+              hooks_tbl = data.setdefault("hooks", {})
+              if not isinstance(hooks_tbl, dict):
+                  hooks_tbl = {}
+                  data["hooks"] = hooks_tbl
+              state_tbl = hooks_tbl.setdefault("state", {})
+              if not isinstance(state_tbl, dict):
+                  state_tbl = {}
+                  hooks_tbl["state"] = state_tbl
+
+              prefix = f"{home_dir / 'hooks.json'}:"
+              live_keys = {item["key"] for item in user_hooks}
+              changed = False
+
+              for old_key in [
+                  k
+                  for k in list(state_tbl)
+                  if k.startswith(prefix) and k not in live_keys
+              ]:
+                  del state_tbl[old_key]
+                  changed = True
+
+              for item in user_hooks:
+                  key = item["key"]
+                  cur_hash = item["currentHash"]
+                  entry = state_tbl.get(key)
+                  if (
+                      not isinstance(entry, dict)
+                      or entry.get("trusted_hash") != cur_hash
+                      or entry.get("enabled") is not True
+                  ):
+                      state_tbl[key] = {
+                          "trusted_hash": cur_hash,
+                          "enabled": True,
+                      }
+                      changed = True
+
+              if changed:
+                  save_toml(yj_bin, config_path, data)
+
+
+      if __name__ == "__main__":
+          main()
+    '';
+
+    mutable-config-steps =
+      ["linkGeneration"]
+      ++ lib.optional has-config-source "mutable-codex-config"
+      ++ map (name: "mutable-codex-${name}-config") (lib.attrNames extra-homes);
+
+    homes-with-hooks =
+      lib.optional (cfg.hooks != {}) official-home
+      ++ lib.concatMap (home: lib.optional (home.hooks != {}) home.path) (lib.attrValues extra-homes);
   in
     lib.mkIf cfg.enable {
       assertions = [
@@ -295,10 +468,10 @@ in {
         };
         file =
           lib.listToAttrs (map (name:
-            lib.nameValuePair "${config-dir}/${name}" {
-              target = "${official-target}/${name}";
-            })
-          official-files)
+              lib.nameValuePair "${config-dir}/${name}" {
+                target = "${official-target}/${name}";
+              })
+            official-files)
           # Apply after target redirection: merging attribute sets with //
           # replaces entire entries, including a previously set enable=false.
           // {
@@ -359,7 +532,17 @@ in {
                 removed-paths = cfg.profile-removed-paths.${profile-name} or [];
               }))
             profile-files)
-          extra-homes;
+          extra-homes
+          // lib.optionalAttrs (homes-with-hooks != []) {
+            trust-codex-hooks = lib.hm.dag.entryAfter mutable-config-steps ''
+              if [[ ! -v DRY_RUN ]]; then
+                ${trust-codex-hooks-script} \
+                  ${lib.escapeShellArg (lib.getExe cfg.package)} \
+                  ${lib.escapeShellArg (lib.getExe pkgs.yj)} \
+                  ${lib.escapeShellArgs homes-with-hooks}
+              fi
+            '';
+          };
       };
     };
 }
