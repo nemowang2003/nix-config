@@ -100,6 +100,7 @@
 
     ja2zh-srt.url = "github:nemowang2003/ja2zh-srt";
     ja2zh-srt.inputs.nixpkgs.follows = "nixpkgs";
+    ja2zh-srt.inputs.audio-transcribe.follows = "audio-transcribe";
     ja2zh-srt.inputs.pyproject-nix.follows = "pyproject-nix";
     ja2zh-srt.inputs.uv2nix.follows = "uv2nix";
     ja2zh-srt.inputs.pyproject-build-systems.follows = "pyproject-build-systems";

@@ -12,8 +12,7 @@ in {
 
   home.stateVersion = "25.11";
 
-  # ja2zh-srt still pins an older audio-transcribe SDK; keep its downloads in
-  # the same persistent model directory as the standalone application.
+  # Keep both commands on the same persistent model directory.
   home.sessionVariables.AUDIO_TRANSCRIBE_CACHE_DIR = "${config.xdg.dataHome}/audio-transcribe/models";
 
   home.packages = [
