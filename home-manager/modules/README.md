@@ -11,7 +11,7 @@
 | 选项组 | 定义位置 | 职责与主要使用者 |
 | --- | --- | --- |
 | `my.agents` | [agents.nix](agents.nix) | `context` 汇总公共全局指令，`context-text` 是渲染结果；`skills` 按名称登记公共技能目录。各 agent 集成负责分发到自己的指令与技能位置，包括独立 home。由 [agents profile](../profiles/agents/default.nix) 声明公共内容，主机可追加。 |
-| `my.codex` | [codex.nix](codex.nix) | 包装上游 `programs.codex`，生成独立的官方与可扩展的额外 home，组合 instructions，并在 activation 时通过 Home Manager `mkImpureConfigMerger` 合并可写配置；由 [Codex profile](../profiles/agents/codex/default.nix) 和主机覆盖使用。 |
+| `my.codex` | [codex.nix](codex.nix) | 配合上游 `programs.codex` 提供私有扩展：包装官方启动器与可扩展的额外 home、组合 instructions、在 activation 时通过 Home Manager `mkImpureConfigMerger` 合并可写配置并自动信任 Nix store 管理的 hooks；由 [Codex profile](../profiles/agents/codex/default.nix) 和主机覆盖使用。 |
 | `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `agent-history` 与 dt-w01 `agent-wecom-relay` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
 | `my.secrets` | [secrets.nix](secrets.nix) | `files` 登记整文件或 keyed secret 的来源和落地路径。模块还自动 materialize 可用的分组 env 文件，供 zsh 导出环境变量。 |
 
@@ -60,12 +60,12 @@ assets 和可选的 agent 元数据。公共技能位于
 
 | Agent | 落点 | 实现 |
 | --- | --- | --- |
-| Codex | 每个 `CODEX_HOME` 的 `skills/<name>` | [codex.nix](codex.nix) 合入 `my.codex.skills`，复用官方与额外 home 的分发 |
+| Codex | 每个 `CODEX_HOME` 的 `skills/<name>` | [codex.nix](codex.nix) 合入 `programs.codex.skills`，复用官方与额外 home 的分发 |
 | Claude Code | 官方和各 provider 配置目录的 `skills/<name>` | [claude-code.nix](../profiles/agents/claude-code.nix) 转发到上游并分发到 provider homes |
 | Antigravity | `~/.gemini/config/skills/<name>` | [Antigravity profile](../profiles/agents/antigravity/default.nix) 分发公共技能 |
 
 新增 agent 集成时，同时接入公共 context 和 skills。agent 专用技能继续使用
-`my.codex.skills` 或对应的 `programs.<agent>.skills`，以属性集追加，避免整目录
+对应的 `programs.<agent>.skills`，以属性集追加，避免整目录
 路径与公共属性集无法合并。Claude 的 provider homes 只复制公共技能，官方目录
 的私有技能和运行时插件仍由各 home 独立管理。技能描述是发现入口，不把全文塞进
 全局 instructions；技能使用当前 agent 的加载和委派工具，不依赖特定模型。
@@ -78,7 +78,7 @@ assets 和可选的 agent 元数据。公共技能位于
 无需预设 issue tracker；不强加确认门槛，提交与集成遵循当前仓库规则。
 
 Codex 专用的 [`astra-orchestrator`](../profiles/agents/codex/skills/astra-orchestrator/SKILL.md)
-通过 `my.codex.skills` 分发到各 Codex home。其 `agents/openai.yaml` 设置
+通过 `programs.codex.skills` 分发到各 Codex home。其 `agents/openai.yaml` 设置
 `allow_implicit_invocation = false`，只在用户显式调用时加载，不改变日常默认
 模型和全局子代理设置。这里不是 `skills.config.enabled = false`，后者会禁用技能。
 用户先选择 Astra，再输入 `$astra-orchestrator <任务>`；例如启动新会话：
@@ -111,14 +111,24 @@ codex -m gpt-6-astra -c agents.enabled=true '$astra-orchestrator 实现已确认
 
 ## Codex 的可写配置
 
-`my.codex` 镜像上游的主要配置选项。`contexts` 接受文本或文件路径，
-在 `my.agents.context-text` 之后追加，组合后交给上游生成 instructions；
-`custom-instructions` 是 `context` 的兼容入口。Codex 特有的补充放这里，
+标准配置直接写在上游 `programs.codex`（`enable`、`enableMcpIntegration`、`settings`、
+`skills`、`hooks`、`profiles`、`rules` 等），`my.codex` 不再镜像上游选项，只承载
+多 home 与可写配置等私有扩展（`package`、`contexts`、`homes`、`hooks-for-home`、
+`removed-paths`、`profile-removed-paths`、`reserved-home-names`、`home-directories`）。
+当 `programs.codex.enable = true` 时自动生效；上游 `programs.codex.mutableSettings`
+须保持 `false`，由 `my.codex` 负责将 `~/.codex-openai` 与额外 home 的配置合并为可写文件。
+未包装的 Codex 二进制通过 `my.codex.package` 指定，模块会将其包装成固定 `CODEX_HOME`
+的官方启动器后写入 `programs.codex.package`，同时供各 `codex-<名称>`、hook 自动信任
+与 `agent-wecom-relay` 复用。
+
+`my.codex.contexts` 接受文本或文件路径，在 `my.agents.context-text` 之后追加，
+组合后交给 `programs.codex.context` 生成 instructions。Codex 特有的补充放这里，
 与其它 agent 共用的内容放 `my.agents.context`。
 
 每台主机生成 `~/.codex-openai`、`~/.codex-ccswitch` 和 `~/.codex-wcy`。
-官方 `codex` 启动器固定设置 `CODEX_HOME=~/.codex-openai`，保留同一包的补全与辅助程序。
-`my.codex.settings` 等顶层声明默认写入官方 home，并作为额外 home 的公共声明来源。
+官方 `codex` 启动器固定设置 `CODEX_HOME=~/.codex-openai`，保留同一包的补全与辅助程序
+（不再导出全局 `CODEX_HOME` 会话环境变量）。
+`programs.codex.settings` 等顶层声明默认写入官方 home，并作为额外 home 的公共声明来源。
 activation 只维护声明的配置，不检查、猜测或迁移旧 home，也不搬动旧 profile。
 已有 home 的迁移由用户先手动运行
 `codex-home-migrate`（独立仓库 `nemowang2003/codex-home-migrate`，不作为本仓库 flake input），明确指定源与目标，
@@ -197,11 +207,14 @@ Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerCh
 `agent-history --auto` 自动扫描 `~/.codex*` 与 `~/.claude*`）。
 
 ```nix
-{
-  my.codex = {
+{pkgs, ...}: {
+  programs.codex = {
     enable = true;
-    contexts = ["Use the project's development environment."];
     settings.tui.status_line = ["current-dir"];
+  };
+  my.codex = {
+    package = pkgs.llm-agents.codex;
+    contexts = ["Use the project's development environment."];
     homes.wcy = {}; # codex-wcy 使用 ~/.codex-wcy
     homes.ccswitch = {
       excluded-settings = [["model_provider"] ["model_providers"] ["model"] ["model_catalog_json"]];

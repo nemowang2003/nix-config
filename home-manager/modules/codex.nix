@@ -1,5 +1,4 @@
 {
-  self,
   config,
   lib,
   options,
@@ -8,117 +7,112 @@
   ...
 }: let
   cfg = config.my.codex;
+  codex-cfg = config.programs.codex;
   upstream = options.programs.codex;
-
   # Upstream renders the official home. Reuse its common file sources and
   # MCP renderer for additional isolated homes, keeping all configs mutable.
-
-  mirrored-codex-options = self.lib.options.mirror-options {
-    inherit upstream;
-    excluded = ["enable" "custom-instructions"];
-  };
 in {
-  imports = [
-    (lib.mkRenamedOptionModule
-      ["my" "codex" "custom-instructions"]
-      ["my" "codex" "context"])
-  ];
+  options.my.codex = {
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.codex;
+      description = ''
+        Unwrapped Codex package used to build the official wrapper (assigned to
+        {option}`programs.codex.package`), per-home {command}`codex-<name>`
+        wrappers, hook auto-trust activation, and relay consumers.
+      '';
+    };
 
-  options.my.codex =
-    {
-      enable = lib.mkEnableOption "mutable Codex configuration";
+    contexts = lib.mkOption {
+      type = lib.types.listOf (lib.types.either lib.types.lines lib.types.path);
+      default = [];
+      description = ''
+        Codex-only chunks appended after {option}`my.agents.context-text` in
+        Codex's global {file}`AGENTS.md`, in priority order. Each element is
+        either inline content or a path to a file.
 
-      contexts = lib.mkOption {
-        type = lib.types.listOf (lib.types.either lib.types.lines lib.types.path);
-        default = [];
-        description = ''
-          Codex-only chunks appended after {option}`my.agents.context-text` in
-          Codex's global {file}`AGENTS.md`, in priority order. Each element is
-          either inline content or a path to a file.
+        Shared, agent-neutral instructions belong in
+        {option}`my.agents.context` so Claude Code and future agents receive
+        them too; use this option only for Codex-specific additions.
 
-          Shared, agent-neutral instructions belong in
-          {option}`my.agents.context` so Claude Code and future agents receive
-          them too; use this option only for Codex-specific additions.
+        Host modules can combine {command}`lib.mkBefore`,
+        {command}`lib.mkAfter` and {command}`lib.mkForce` with
+        {command}`lib.mkMerge` to add Codex-specific sections. The assembled
+        result is passed to {option}`programs.codex.context`; setting
+        {option}`programs.codex.context` directly (with {command}`lib.mkForce`)
+        remains a final override.
+      '';
+      example = lib.literalExpression ''
+        # hosts/<hostname>/home-manager/profiles/agents.nix
+        {
+          my.codex.contexts = [
+            '''
+              ## Codex-only notes
+            '''
+          ];
+        }
+      '';
+    };
 
-          Host modules can combine {command}`lib.mkBefore`,
-          {command}`lib.mkAfter` and {command}`lib.mkForce` with
-          {command}`lib.mkMerge` to add Codex-specific sections. The assembled
-          result is passed to {option}`programs.codex.context`; setting
-          {option}`my.codex.context` directly (with {command}`lib.mkForce`)
-          remains a final override.
-        '';
-        example = lib.literalExpression ''
-          # hosts/<hostname>/home-manager/profiles/agents.nix
-          {
-            my.codex.contexts = [
-              '''
-                ## Codex-only notes
-              '''
-            ];
-          }
-        '';
-      };
-
-      homes = lib.mkOption {
-        default = {};
-        description = "Additional isolated homes. Each name creates codex-<name> using ~/.codex-<name>, inheriting declarative config, instructions, skills, rules, profiles, and completions.";
-        type = lib.types.attrsOf (lib.types.submodule ({name, ...}: {
-          options = {
-            settings = lib.mkOption {
-              type = (pkgs.formats.toml {}).type;
-              default = {};
-              description = "Settings merged over the shared declarative config, independently of runtime settings in other homes.";
-            };
-            excluded-settings = lib.mkOption {
-              type = lib.types.listOf (lib.types.listOf lib.types.str);
-              default = [];
-              description = "TOML paths excluded from the merged declaration, leaving their runtime values managed externally. Unlike removed-paths, these paths are preserved in the live config.";
-            };
-            hooks = lib.mkOption {
-              type = upstream.hooks.type;
-              default = cfg.hooks-for-home "${config.home.homeDirectory}/.codex-${name}";
-              description = "Hooks for this home; defaults to hooks-for-home applied to its absolute path.";
-            };
-            removed-paths = lib.mkOption {
-              type = lib.types.listOf (lib.types.listOf lib.types.str);
-              default = cfg.removed-paths;
-              description = "TOML paths removed after merging shared and home-specific settings.";
-            };
+    homes = lib.mkOption {
+      default = {};
+      description = "Additional isolated homes. Each name creates codex-<name> using ~/.codex-<name>, inheriting declarative config, instructions, skills, rules, profiles, and completions.";
+      type = lib.types.attrsOf (lib.types.submodule ({name, ...}: {
+        options = {
+          settings = lib.mkOption {
+            type = (pkgs.formats.toml {}).type;
+            default = {};
+            description = "Settings merged over the shared declarative config, independently of runtime settings in other homes.";
           };
-        }));
-      };
+          excluded-settings = lib.mkOption {
+            type = lib.types.listOf (lib.types.listOf lib.types.str);
+            default = [];
+            description = "TOML paths excluded from the merged declaration, leaving their runtime values managed externally. Unlike removed-paths, these paths are preserved in the live config.";
+          };
+          hooks = lib.mkOption {
+            type = upstream.hooks.type;
+            default = cfg.hooks-for-home "${config.home.homeDirectory}/.codex-${name}";
+            description = "Hooks for this home; defaults to hooks-for-home applied to its absolute path.";
+          };
+          removed-paths = lib.mkOption {
+            type = lib.types.listOf (lib.types.listOf lib.types.str);
+            default = cfg.removed-paths;
+            description = "TOML paths removed after merging shared and home-specific settings.";
+          };
+        };
+      }));
+    };
 
-      reserved-home-names = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = ["openai" "forall" "list-sessions" "notify"];
-        description = "Reserved home names whose codex-<name> commands conflict with the official home or helper commands. Extend this list when adding helpers.";
-      };
+    reserved-home-names = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = ["openai" "forall" "list-sessions" "notify"];
+      description = "Reserved home names whose codex-<name> commands conflict with the official home or helper commands. Extend this list when adding helpers.";
+    };
 
-      hooks-for-home = lib.mkOption {
-        type = lib.types.functionTo upstream.hooks.type;
-        default = _: cfg.hooks;
-        description = "Build hooks for an additional home's absolute path. Defaults to the shared hooks.";
-      };
+    hooks-for-home = lib.mkOption {
+      type = lib.types.functionTo upstream.hooks.type;
+      default = _: codex-cfg.hooks;
+      description = "Build hooks for an additional home's absolute path. Defaults to programs.codex.hooks.";
+    };
 
-      home-directories = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        readOnly = true;
-        description = "Absolute paths of the official and additional homes, for notification and relay consumers.";
-      };
+    home-directories = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      description = "Absolute paths of the official and additional homes, for notification and relay consumers.";
+    };
 
-      removed-paths = lib.mkOption {
-        type = lib.types.listOf (lib.types.listOf lib.types.str);
-        default = [];
-        description = "Obsolete TOML paths removed from the official Codex config during activation; inherited by additional homes unless overridden.";
-      };
+    removed-paths = lib.mkOption {
+      type = lib.types.listOf (lib.types.listOf lib.types.str);
+      default = [];
+      description = "Obsolete TOML paths removed from the official Codex config during activation; inherited by additional homes unless overridden.";
+    };
 
-      profile-removed-paths = lib.mkOption {
-        type = lib.types.attrsOf (lib.types.listOf (lib.types.listOf lib.types.str));
-        default = {};
-        description = "Obsolete TOML paths removed from mutable Codex profile files during activation.";
-      };
-    }
-    // mirrored-codex-options;
+    profile-removed-paths = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf (lib.types.listOf lib.types.str));
+      default = {};
+      description = "Obsolete TOML paths removed from mutable Codex profile files during activation.";
+    };
+  };
 
   config = let
     render-context-chunk = chunk:
@@ -155,9 +149,9 @@ in {
     # Copy individual declarative assets, never mutable directories or auth/state.
     common-files =
       ["AGENTS.md"]
-      ++ lib.optional (cfg.contextOverride != null) "AGENTS.override.md"
-      ++ map (name: "skills/${name}") (lib.attrNames (codex-lib.mkSkillSources cfg.skills))
-      ++ map (name: "rules/${name}.rules") (lib.attrNames cfg.rules);
+      ++ lib.optional (codex-cfg.contextOverride != null) "AGENTS.override.md"
+      ++ map (name: "skills/${name}") (lib.attrNames (codex-lib.mkSkillSources codex-cfg.skills))
+      ++ map (name: "rules/${name}.rules") (lib.attrNames codex-cfg.rules);
     common-sources = lib.genAttrs common-files (name: let
       file = config.home.file."${config-dir}/${name}";
     in {
@@ -218,9 +212,9 @@ in {
     official-files =
       common-files
       ++ ["config.toml"]
-      ++ lib.optional (cfg.hooks != {}) "hooks.json"
-      ++ lib.optional (lib.isPath cfg.hooks && lib.pathIsDirectory cfg.hooks) "hooks"
-      ++ map (name: "${name}.config.toml") (lib.attrNames cfg.profiles);
+      ++ lib.optional (codex-cfg.hooks != {}) "hooks.json"
+      ++ lib.optional (lib.isPath codex-cfg.hooks && lib.pathIsDirectory codex-cfg.hooks) "hooks"
+      ++ map (name: "${name}.config.toml") (lib.attrNames codex-cfg.profiles);
     # Codex writes to its profile files too, so they get the same mutable
     # treatment as config.toml: Home Manager only builds the TOML, and the
     # activation merge below installs it over whatever is on disk.
@@ -236,9 +230,9 @@ in {
         lib.nameValuePair name {
           inherit target;
           path = "${official-home}/${name}.config.toml";
-          source = toml-format.generate "codex-${name}-config" cfg.profiles.${name};
+          source = toml-format.generate "codex-${name}-config" codex-cfg.profiles.${name};
         })
-      (lib.attrNames cfg.profiles)
+      (lib.attrNames codex-cfg.profiles)
     );
 
     mk-mutable-merge = {
@@ -430,119 +424,121 @@ in {
       ++ map (name: "mutable-codex-${name}-config") (lib.attrNames extra-homes);
 
     homes-with-hooks =
-      lib.optional (cfg.hooks != {}) official-home
+      lib.optional (codex-cfg.hooks != {}) official-home
       ++ lib.concatMap (home: lib.optional (home.hooks != {}) home.path) (lib.attrValues extra-homes);
   in
-    lib.mkIf cfg.enable {
-      assertions = [
-        {
-          assertion = lib.all (name: !(lib.elem name (["openai"] ++ cfg.reserved-home-names)) && builtins.match "[a-z0-9][a-z0-9-]*" name != null) (lib.attrNames cfg.homes);
-          message = "my.codex.homes names must use lowercase letters, digits or hyphens, and cannot use reserved names: ${lib.concatStringsSep ", " (lib.unique (["openai"] ++ cfg.reserved-home-names))}.";
-        }
-      ];
+    lib.mkMerge [
+      {
+        my.codex.home-directories =
+          if codex-cfg.enable
+          then [official-home] ++ map (home: home.path) (lib.attrValues extra-homes)
+          else [];
+      }
+      (lib.mkIf codex-cfg.enable {
+        assertions = [
+          {
+            assertion = !codex-cfg.mutableSettings;
+            message = "programs.codex.mutableSettings must stay false because my.codex manages mutable config merging for ~/.codex-openai and extra homes.";
+          }
+          {
+            assertion = lib.all (name: !(lib.elem name (["openai"] ++ cfg.reserved-home-names)) && builtins.match "[a-z0-9][a-z0-9-]*" name != null) (lib.attrNames cfg.homes);
+            message = "my.codex.homes names must use lowercase letters, digits or hyphens, and cannot use reserved names: ${lib.concatStringsSep ", " (lib.unique (["openai"] ++ cfg.reserved-home-names))}.";
+          }
+        ];
 
-      my.codex.home-directories = [official-home] ++ map (home: home.path) (lib.attrValues extra-homes);
-
-      my.codex.skills = config.my.agents.skills;
-
-      my.codex.context = lib.mkIf (combined-context != []) (
-        lib.concatStringsSep "\n\n" combined-context
-      );
-
-      programs.codex =
-        {
-          enable = true;
-        }
-        // lib.getAttrs (lib.attrNames mirrored-codex-options) cfg
-        // {package = codex-openai;};
-
-      # Keep Codex config mutable because Codex writes trust/bookkeeping state to
-      # config.toml at runtime. See:
-      # https://github.com/nix-community/home-manager/issues/9397
-      programs.zsh.initContent = lib.mkAfter ("compdef _codex codex-forall\n" + lib.concatMapStringsSep "\n" (name: "compdef _codex codex-${name}") (lib.attrNames extra-homes));
-
-      home = {
-        packages = [codex-forall] ++ map (home: home.package) (lib.attrValues extra-homes);
-        sessionVariables = {
-          CODEX_HOME = lib.mkForce official-home;
+        programs.codex = {
+          package = codex-openai;
+          skills = config.my.agents.skills;
+          context = lib.mkIf (combined-context != []) (
+            lib.concatStringsSep "\n\n" combined-context
+          );
         };
-        file =
-          lib.listToAttrs (map (name:
-              lib.nameValuePair "${config-dir}/${name}" {
-                target = "${official-target}/${name}";
-              })
-            official-files)
-          # Apply after target redirection: merging attribute sets with //
-          # replaces entire entries, including a previously set enable=false.
-          // {
-            ${config-target}.enable = lib.mkForce false;
-          }
-          // lib.mapAttrs'
-          (_: profile: lib.nameValuePair profile.target {enable = lib.mkForce false;})
-          profile-files
-          // lib.concatMapAttrs (name: home:
-            lib.mapAttrs' (file-name: file: lib.nameValuePair "${home.target}/${file-name}" file) common-sources
-            // lib.optionalAttrs (home.hooks != {}) {
-              "${home.target}/hooks.json".source =
-                if lib.hm.strings.isPathLike home.hooks
-                then
-                  (
-                    if lib.isPath home.hooks && lib.pathIsDirectory home.hooks
-                    then home.hooks + "/hooks.json"
-                    else home.hooks
-                  )
-                else (pkgs.formats.json {}).generate "codex-${name}-hooks" {hooks = home.hooks;};
-            }
-            // lib.optionalAttrs (lib.isPath home.hooks && lib.pathIsDirectory home.hooks) {
-              "${home.target}/hooks" = {
-                source = home.hooks;
-                recursive = true;
-              };
-            })
-          extra-homes;
 
-        activation =
-          lib.mapAttrs'
-          (
-            name: profile:
-              lib.nameValuePair "mutable-codex-profile-${name}" (mk-mutable-merge {
-                inherit (profile) path source;
-                removed-paths = cfg.profile-removed-paths.${name} or [];
+        # Keep Codex config mutable because Codex writes trust/bookkeeping state to
+        # config.toml at runtime. See:
+        # https://github.com/nix-community/home-manager/issues/9397
+        programs.zsh.initContent = lib.mkAfter ("compdef _codex codex-forall\n" + lib.concatMapStringsSep "\n" (name: "compdef _codex codex-${name}") (lib.attrNames extra-homes));
+
+        home = {
+          packages = [codex-forall] ++ map (home: home.package) (lib.attrValues extra-homes);
+          file =
+            lib.listToAttrs (map (name:
+                lib.nameValuePair "${config-dir}/${name}" {
+                  target = "${official-target}/${name}";
+                })
+              official-files)
+            # Apply after target redirection: merging attribute sets with //
+            # replaces entire entries, including a previously set enable=false.
+            // {
+              ${config-target}.enable = lib.mkForce false;
+            }
+            // lib.mapAttrs'
+            (_: profile: lib.nameValuePair profile.target {enable = lib.mkForce false;})
+            profile-files
+            // lib.concatMapAttrs (name: home:
+              lib.mapAttrs' (file-name: file: lib.nameValuePair "${home.target}/${file-name}" file) common-sources
+              // lib.optionalAttrs (home.hooks != {}) {
+                "${home.target}/hooks.json".source =
+                  if lib.hm.strings.isPathLike home.hooks
+                  then
+                    (
+                      if lib.isPath home.hooks && lib.pathIsDirectory home.hooks
+                      then home.hooks + "/hooks.json"
+                      else home.hooks
+                    )
+                  else (pkgs.formats.json {}).generate "codex-${name}-hooks" {hooks = home.hooks;};
+              }
+              // lib.optionalAttrs (lib.isPath home.hooks && lib.pathIsDirectory home.hooks) {
+                "${home.target}/hooks" = {
+                  source = home.hooks;
+                  recursive = true;
+                };
               })
-          )
-          profile-files
-          // lib.optionalAttrs has-config-source {
-            mutable-codex-config = mk-mutable-merge {
-              path = config-path;
-              source = config-source;
-              removed-paths = cfg.removed-paths;
-            };
-          }
-          // lib.concatMapAttrs (name: home:
-            {
-              "mutable-codex-${name}-config" = mk-mutable-merge {
-                path = "${home.path}/config.toml";
-                inherit (home) source removed-paths;
+            extra-homes;
+
+          activation =
+            lib.mapAttrs'
+            (
+              name: profile:
+                lib.nameValuePair "mutable-codex-profile-${name}" (mk-mutable-merge {
+                  inherit (profile) path source;
+                  removed-paths = cfg.profile-removed-paths.${name} or [];
+                })
+            )
+            profile-files
+            // lib.optionalAttrs has-config-source {
+              mutable-codex-config = mk-mutable-merge {
+                path = config-path;
+                source = config-source;
+                removed-paths = cfg.removed-paths;
               };
             }
-            // lib.mapAttrs' (profile-name: profile:
-              lib.nameValuePair "mutable-codex-${name}-profile-${profile-name}" (mk-mutable-merge {
-                path = "${home.path}/${profile-name}.config.toml";
-                inherit (profile) source;
-                removed-paths = cfg.profile-removed-paths.${profile-name} or [];
-              }))
-            profile-files)
-          extra-homes
-          // lib.optionalAttrs (homes-with-hooks != []) {
-            trust-codex-hooks = lib.hm.dag.entryAfter mutable-config-steps ''
-              if [[ ! -v DRY_RUN ]]; then
-                ${trust-codex-hooks-script} \
-                  ${lib.escapeShellArg (lib.getExe cfg.package)} \
-                  ${lib.escapeShellArg (lib.getExe pkgs.yj)} \
-                  ${lib.escapeShellArgs homes-with-hooks}
-              fi
-            '';
-          };
-      };
-    };
+            // lib.concatMapAttrs (name: home:
+              {
+                "mutable-codex-${name}-config" = mk-mutable-merge {
+                  path = "${home.path}/config.toml";
+                  inherit (home) source removed-paths;
+                };
+              }
+              // lib.mapAttrs' (profile-name: profile:
+                lib.nameValuePair "mutable-codex-${name}-profile-${profile-name}" (mk-mutable-merge {
+                  path = "${home.path}/${profile-name}.config.toml";
+                  inherit (profile) source;
+                  removed-paths = cfg.profile-removed-paths.${profile-name} or [];
+                }))
+              profile-files)
+            extra-homes
+            // lib.optionalAttrs (homes-with-hooks != []) {
+              trust-codex-hooks = lib.hm.dag.entryAfter mutable-config-steps ''
+                if [[ ! -v DRY_RUN ]]; then
+                  ${trust-codex-hooks-script} \
+                    ${lib.escapeShellArg (lib.getExe cfg.package)} \
+                    ${lib.escapeShellArg (lib.getExe pkgs.yj)} \
+                    ${lib.escapeShellArgs homes-with-hooks}
+                fi
+              '';
+            };
+        };
+      })
+    ];
 }

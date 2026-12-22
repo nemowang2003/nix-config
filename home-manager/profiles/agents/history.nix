@@ -11,7 +11,7 @@
   toml-format = pkgs.formats.toml {};
 
   codex-homes =
-    lib.optionals config.my.codex.enable
+    lib.optionals config.programs.codex.enable
     (map (home: let
         suffix = lib.removePrefix ".codex-" (baseNameOf home);
         command =

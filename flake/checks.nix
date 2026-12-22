@@ -43,23 +43,24 @@
         llama-on-demand-cli = inputs.llama-on-demand.checks.${pkgs.stdenv.hostPlatform.system}.cli;
         llama-on-demand-unit = inputs.llama-on-demand.checks.${pkgs.stdenv.hostPlatform.system}.unit;
         agent-shared-skills = let
-          valid = lib.all (home: let
-            c = home.config;
-            directories =
-              lib.optionals c.my.codex.enable (map (home: "${home}/skills") c.my.codex.home-directories)
-              ++ lib.optionals c.programs.claude-code.enable (map (home: "${home}/skills") c.my.claude.home-directories)
-              ++ lib.optional c.programs.antigravity-cli.enable "${c.home.homeDirectory}/.gemini/config/skills";
-            files = lib.attrValues c.home.file;
-          in
-            lib.all (directory:
-              lib.all (name: let
-                source = c.my.agents.skills.${name};
-                target = lib.removePrefix "${c.home.homeDirectory}/" "${directory}/${name}";
-              in
-                lib.any (file: file.enable && file.target == target && toString file.source == toString source) files)
-              (lib.attrNames c.my.agents.skills))
-            directories)
-          (lib.attrValues self.homeConfigurations);
+          valid =
+            lib.all (home: let
+              c = home.config;
+              directories =
+                lib.optionals c.programs.codex.enable (map (home: "${home}/skills") c.my.codex.home-directories)
+                ++ lib.optionals c.programs.claude-code.enable (map (home: "${home}/skills") c.my.claude.home-directories)
+                ++ lib.optional c.programs.antigravity-cli.enable "${c.home.homeDirectory}/.gemini/config/skills";
+              files = lib.attrValues c.home.file;
+            in
+              lib.all (directory:
+                lib.all (name: let
+                  source = c.my.agents.skills.${name};
+                  target = lib.removePrefix "${c.home.homeDirectory}/" "${directory}/${name}";
+                in
+                  lib.any (file: file.enable && file.target == target && toString file.source == toString source) files)
+                (lib.attrNames c.my.agents.skills))
+              directories)
+            (lib.attrValues self.homeConfigurations);
         in
           assert lib.assertMsg valid "Every enabled agent home must receive each shared skill as a complete directory";
             pkgs.runCommand "agent-shared-skills" {} ''
@@ -68,11 +69,12 @@
         codex-mutable-config = let
           valid = lib.all (home: let
             c = home.config;
-            codex = c.my.codex;
-            mutable-targets = lib.concatMap (directory:
-              map (name: "${lib.removePrefix "${c.home.homeDirectory}/" directory}/${name}")
-              (["config.toml"] ++ map (name: "${name}.config.toml") (lib.attrNames codex.profiles)))
-            codex.home-directories;
+            codex = c.programs.codex;
+            mutable-targets =
+              lib.concatMap (directory:
+                map (name: "${lib.removePrefix "${c.home.homeDirectory}/" directory}/${name}")
+                (["config.toml"] ++ map (name: "${name}.config.toml") (lib.attrNames codex.profiles)))
+              c.my.codex.home-directories;
           in
             !codex.enable || lib.all (file: !file.enable || !(lib.elem file.target mutable-targets)) (lib.attrValues c.home.file)) (lib.attrValues self.homeConfigurations);
         in
@@ -100,25 +102,26 @@
           local-homes =
             lib.mapAttrsToList (hostname: host: self.homeConfigurations."${host.user}@${hostname}")
             (lib.filterAttrs (_: host: host.arch == pkgs.stdenv.hostPlatform.system) self.hosts);
-          records = lib.concatMap (home: let
-            c = home.config;
-          in
-            lib.optionals c.programs.claude-code.enable
-            (map (directory: let
-                command =
-                  if directory == c.programs.claude-code.configDir
-                  then "claude"
-                  else "claude-${lib.removePrefix ".claude-" (builtins.baseNameOf directory)}";
-                package =
-                  if command == "claude"
-                  then c.programs.claude-code.package
-                  else lib.findFirst (p: lib.getName p == command) null c.home.packages;
-              in {
-                script = "${package}/bin/${command}";
-                expected = directory;
-              })
-              c.my.claude.home-directories))
-          local-homes;
+          records =
+            lib.concatMap (home: let
+              c = home.config;
+            in
+              lib.optionals c.programs.claude-code.enable
+              (map (directory: let
+                  command =
+                    if directory == c.programs.claude-code.configDir
+                    then "claude"
+                    else "claude-${lib.removePrefix ".claude-" (builtins.baseNameOf directory)}";
+                  package =
+                    if command == "claude"
+                    then c.programs.claude-code.package
+                    else lib.findFirst (p: lib.getName p == command) null c.home.packages;
+                in {
+                  script = "${package}/bin/${command}";
+                  expected = directory;
+                })
+                c.my.claude.home-directories))
+            local-homes;
           manifest = pkgs.writeText "claude-launcher-routing.json" (builtins.toJSON records);
         in
           pkgs.runCommand "claude-launcher-routing" {nativeBuildInputs = [pkgs.python314];} ''

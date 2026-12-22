@@ -51,12 +51,11 @@
     ];
   };
 in {
-  my.codex = {
+  programs.codex = {
     enable = true;
     enableMcpIntegration = true;
-    package = pkgs.llm-agents.codex;
-    # Shared instructions come from `my.agents.context`; this option is only for
-    # Codex-specific additions.
+    # Shared instructions come from `my.agents.context`; Codex-only additions
+    # go in `my.codex.contexts`.
     skills.astra-orchestrator = ./skills/astra-orchestrator;
     settings = {
       otel.metrics_exporter = "none";
@@ -75,11 +74,15 @@ in {
         "five-hour-limit"
         "weekly-limit"
       ];
+      # All homes share declarative tools and instructions, but their
+      # provider routes, model defaults, credentials, and sessions are independent.
+      model_provider = "openai";
     };
+    hooks = mk-stop-hooks "${config.home.homeDirectory}/.codex-openai";
+  };
 
-    # All homes share declarative tools and instructions, but their
-    # provider routes, model defaults, credentials, and sessions are independent.
-    settings.model_provider = "openai";
+  my.codex = {
+    package = pkgs.llm-agents.codex;
     homes.wcy = {};
     homes.ccswitch = {
       # CCSwitch owns provider/model selection. Exclude these keys only from
@@ -98,8 +101,6 @@ in {
         ["model_catalog_json"]
         ["profile"]
       ];
-
-    hooks = mk-stop-hooks "${config.home.homeDirectory}/.codex-openai";
     hooks-for-home = mk-stop-hooks;
   };
 }
