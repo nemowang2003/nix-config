@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797065499,
-        "narHash": "sha256-Zn86w776G11Xbuu6pfVO+sedOmcm56oUI6vwbgAXiU8=",
+        "lastModified": 1797175026,
+        "narHash": "sha256-qHT2byFGY3IPMYR0+DHKcSUkWhsUqn9D2R0dVPly78U=",
         "owner": "nemowang2003",
         "repo": "agent-tools",
-        "rev": "0535d956e0f8e1179e40a8caea223959d18a9148",
+        "rev": "b562ab623fc2c4fc98ddfe0ab4c89acce1a1c30f",
         "type": "github"
       },
       "original": {

@@ -3,11 +3,46 @@
   lib,
   pkgs,
   self,
+  hostname,
   ...
 }: let
   native-claude = pkgs.llm-agents.claude-code;
   claude-tools = self.packages.${pkgs.stdenv.hostPlatform.system}.claude-code-tools;
   claude-notify = self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify;
+  cc-connect-enabled = hostname == "dt-w01";
+  mk-stop-hooks = project: {
+    Stop = [
+      {
+        hooks = [
+          {
+            type = "command";
+            command = lib.escapeShellArgs (
+              [
+                "${claude-notify}/bin/agent-notify"
+                "notify"
+                "claude"
+                "--agent"
+                "claude"
+                "--require-transcript"
+                "--url-file"
+                "${config.xdg.configHome}/contacts/serverchan/nemo"
+              ]
+              ++ lib.optionals cc-connect-enabled [
+                "--cc-connect-project"
+                project
+                "--wecom-userid-file"
+                "${config.xdg.configHome}/contacts/wecom/nemo"
+                "--cc-connect-bin"
+                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cc-connect)
+                "--switch-hint"
+              ]
+            );
+            timeout = 3;
+          }
+        ];
+      }
+    ];
+  };
   # Like Codex's ~/.codex-openai and ~/.codex-ccswitch, keep the official home
   # separate from ~/.claude and dedicate ~/.claude-ccswitch to cc-switch-cli.
   official-home = "${config.home.homeDirectory}/.claude-anthropic";
@@ -43,6 +78,7 @@
         CLAUDE_CODE_EFFORT_LEVEL = "auto";
         CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
       };
+      hooks = mk-stop-hooks "claude-ccswitch";
     });
 in {
   # Consumers (acpx, cc-connect, checks) read every config directory that can
@@ -120,24 +156,7 @@ in {
         padding = 1;
         refreshInterval = 5;
       };
-      hooks.Stop = [
-        {
-          hooks = [
-            {
-              type = "command";
-              command = lib.escapeShellArgs [
-                "${claude-notify}/bin/agent-notify"
-                "notify"
-                "claude"
-                "--agent"
-                "claude"
-                "--require-transcript"
-              ];
-              timeout = 3;
-            }
-          ];
-        }
-      ];
+      hooks = mk-stop-hooks "claude-anthropic";
     };
   };
 

@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NonInteractive -WindowStyle Hidden -File \"C:\\Users\\nemo\\.config\\agent-notify\\notify-wsl.ps1\" -Label chatgpt-desktop -Agent codex -CcConnectProject codex-openai -RequireTranscript",
+            "timeout": 20,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

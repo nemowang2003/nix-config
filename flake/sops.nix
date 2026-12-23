@@ -23,7 +23,6 @@ in {
     };
 
     text = {
-      routes-file = common-dir + "/routes.json";
       twofa-file = trusted-dir + "/2fa.json";
       public-ips-file = common-dir + "/public-ips.json";
     };

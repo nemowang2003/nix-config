@@ -3,6 +3,7 @@
   config,
   pkgs,
   lib,
+  hostname,
   ...
 }: let
   # Obsolete agent MCPs were removed. Keep their paths here so activation also
@@ -43,18 +44,34 @@
       fi
     '';
   };
-  stop-hooks = {
+  cc-connect-enabled = hostname == "dt-w01";
+  mk-stop-hooks = codex-home: let
+    project = "codex-${lib.removePrefix ".codex-" (baseNameOf codex-home)}";
+  in {
     Stop = [
       {
         matcher = ".*";
         hooks = [
           {
             type = "command";
-            command = lib.escapeShellArgs [
-              (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify)
-              "notify"
-              "codex"
-            ];
+            command = lib.escapeShellArgs (
+              [
+                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify)
+                "notify"
+                "codex"
+                "--url-file"
+                "${config.xdg.configHome}/contacts/serverchan/nemo"
+              ]
+              ++ lib.optionals cc-connect-enabled [
+                "--cc-connect-project"
+                project
+                "--wecom-userid-file"
+                "${config.xdg.configHome}/contacts/wecom/nemo"
+                "--cc-connect-bin"
+                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cc-connect)
+                "--switch-hint"
+              ]
+            );
             timeout = 3;
           }
         ];
@@ -114,6 +131,7 @@ in {
         ["profile"]
       ];
 
-    hooks = stop-hooks;
+    hooks = mk-stop-hooks "${config.home.homeDirectory}/.codex-openai";
+    hooks-for-home = mk-stop-hooks;
   };
 }

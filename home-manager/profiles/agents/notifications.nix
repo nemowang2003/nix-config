@@ -3,33 +3,65 @@
   config,
   lib,
   pkgs,
+  hostname,
   cfg,
   ...
-}: {
-  # Notification routes for agent-notify (ServerChan URLs) and authorized WeCom
-  # userids (consumed by cc-connect on dt-w01 as default allow_from).
-  my.secrets.files.routes = {
-    scope = "common";
-    file = "routes.json";
-    format = "json";
-    path = "${config.xdg.configHome}/agent-notify/routes.json";
-    mode = "0600";
-  };
-
-  # 企业微信智能机器人凭据 for cc-connect; declared only once the encrypted file
-  # exists so hosts still evaluate before the secret is added. Gated on
-  # cfg.trusted: non-trusted hosts cannot decrypt the file and must not fail
-  # activation trying to materialize it.
-  my.secrets.files."wecom" =
-    lib.mkIf (
-      cfg.trusted && builtins.pathExists (self.sops.dirs.trusted + "/wecom.json")
-    ) {
+}: let
+  # Scan contacts/*.json across each scope accessible to this host; only
+  # encrypted JSON keys are inspected, so plaintext never enters Nix evaluation.
+  contact-scopes =
+    [
+      {
+        scope = "common";
+        dir = self.sops.dirs.common + "/contacts";
+      }
+    ]
+    ++ lib.optional cfg.trusted {
       scope = "trusted";
-      file = "wecom.json";
-      format = "json";
-      path = "${config.xdg.configHome}/cc-connect/wecom.json";
-      mode = "0600";
-    };
+      dir = self.sops.dirs.trusted + "/contacts";
+    }
+    ++ [
+      {
+        scope = "host";
+        dir = self.sops.dirs.host hostname + "/contacts";
+      }
+    ];
+
+  contacts-for-scope = {
+    scope,
+    dir,
+  }:
+    if !(builtins.pathExists dir)
+    then []
+    else let
+      channel-files = lib.filterAttrs (
+        name: type: type == "regular" && lib.hasSuffix ".json" name
+      ) (builtins.readDir dir);
+    in
+      lib.concatLists (
+        lib.mapAttrsToList (
+          filename: _: let
+            channel = lib.removeSuffix ".json" filename;
+            tree = builtins.removeAttrs (builtins.fromJSON (builtins.readFile (dir + "/${filename}"))) ["sops"];
+          in
+            map (person: {
+              name = "contacts/${channel}/${person}";
+              value = {
+                inherit scope;
+                file = "contacts/${filename}";
+                key = person;
+                format = "json";
+                path = "${config.xdg.configHome}/contacts/${channel}/${person}";
+                mode = "0600";
+              };
+            }) (lib.attrNames tree)
+        )
+        channel-files
+      );
+
+  contact-secrets = builtins.listToAttrs (lib.concatMap contacts-for-scope contact-scopes);
+in {
+  my.secrets.files = contact-secrets;
 
   home.packages = [self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify];
 }

@@ -178,11 +178,20 @@ codex-forall app-server daemon update --from-cli --yes
 只读 `home-directories` 列出所有 home 的绝对路径，供 `codex-list-sessions`、
 `acpx` 和 dt-w01 的 `cc-connect` 服务使用。
 
-Stop hook 通过 `agent-notify notify <label> [--route <name>]` 发送 ServerChan 通知
-（默认 `me`，标题为 `<label>@<hostname>`），不再维护按会话绑定的 `fzf` 路由状态。
+Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerChan 通知
+（本机 CLI 显式指向 `$XDG_CONFIG_HOME/contacts/serverchan/nemo`，标题为
+`codex`/`claude`/`antigravity@<hostname>`），联系人凭据由
+[notifications.nix](../profiles/agents/notifications.nix) 按当前主机可访问的作用域
+自动扫描 `secrets/{common,trusted,hosts/<hostname>}/contacts/*.json` 并展开到
+`$XDG_CONFIG_HOME/contacts/<channel>/<person>`；其中 ServerChan 放在 `common/` 供所有主机使用，
+企业微信通讯录与 `cc-connect` 机器人凭据仅归属 `dt-w01`（`secrets/hosts/dt-w01/`）。
+在 `dt-w01` 上同时附带 `--cc-connect-project <project> --wecom-userid-file .../wecom/nemo --switch-hint`，
+把各终端 home 的回复推到对应企微机器人并附带目录与 `/switch <session_id>` 提示
+（由 `cc-connect` 自身拉起的会话因带有 `CC_PROJECT`/`AGENT_NOTIFY_SKIP_WECOM` 自动跳过企微推送以免重复）。
 企业微信交互桥接由 dt-w01 的 `cc-connect` 用户服务承担（见
 [cc-connect.nix](../../hosts/dt-w01/home-manager/profiles/cc-connect.nix)），
-从 `secrets/trusted/wecom.json` 映射各 `harness × home` 智能机器人。
+从 `secrets/hosts/dt-w01/cc-connect.json` 映射各 `harness × home` 智能机器人，每个机器人仅绑定
+单一联系人（默认 `nemo`，读取 `$XDG_CONFIG_HOME/contacts/wecom/<contact>`）。
 
 `codex-list-sessions` 聚合所有声明的 Codex home，按 home 分组并显示
 目录、UUID、标题，默认交给 `$EDITOR` 查看，`--stdout` 输出到标准输出。

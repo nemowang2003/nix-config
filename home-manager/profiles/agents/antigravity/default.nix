@@ -3,12 +3,33 @@
   lib,
   pkgs,
   self,
+  hostname,
   ...
 }: let
   packages = self.packages.${pkgs.stdenv.hostPlatform.system};
   context = config.my.agents.context-text;
+  cc-connect-enabled = hostname == "dt-w01";
+  notify-args =
+    [
+      (lib.getExe packages.agent-notify)
+      "notify"
+      "antigravity"
+      "--agent"
+      "agy"
+      "--url-file"
+      "${config.xdg.configHome}/contacts/serverchan/nemo"
+    ]
+    ++ lib.optionals cc-connect-enabled [
+      "--cc-connect-project"
+      "antigravity"
+      "--wecom-userid-file"
+      "${config.xdg.configHome}/contacts/wecom/nemo"
+      "--cc-connect-bin"
+      (lib.getExe packages.cc-connect)
+      "--switch-hint"
+    ];
   notify-hook = pkgs.writeShellScript "agy-stop-notify" ''
-    ${lib.getExe packages.agent-notify} notify AGY --agent agy
+    ${lib.escapeShellArgs notify-args}
     printf '%s\n' '{"decision":"allow"}'
   '';
 in {

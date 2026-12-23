@@ -46,8 +46,8 @@
     })
   config.my.claude.home-directories);
 
-  agy-target = {
-    agy = {
+  antigravity-target = {
+    antigravity = {
       type = "antigravity";
       options = {
         work_dir = user-home;
@@ -58,8 +58,11 @@
   };
 
   targets-json = pkgs.writeText "cc-connect-targets.json" (builtins.toJSON (
-    codex-targets // claude-targets // agy-target
+    codex-targets // claude-targets // antigravity-target
   ));
+
+  default-contact = "nemo";
+  wecom-contacts-dir = "${config.xdg.configHome}/contacts/wecom";
 
   render-config = pkgs.writers.writePython3 "render-cc-connect-config" {} ''
     import json
@@ -72,56 +75,29 @@
         return json.dumps(value, ensure_ascii=False)
 
 
+    def contact_wecom(wecom_dir: Path, contact_name: str) -> str:
+        path = wecom_dir / contact_name
+        if path.is_file():
+            return path.read_text(encoding="utf-8").strip()
+        return ""
+
+
     def main() -> None:
-        targets_path, wecom_path, routes_path, data_dir, out_path = sys.argv[1:6]
+        (
+            targets_path,
+            bots_path,
+            wecom_dir_arg,
+            default_contact,
+            data_dir,
+            out_path,
+        ) = sys.argv[1:7]
         targets = json.loads(Path(targets_path).read_text(encoding="utf-8"))
-        wecom = json.loads(Path(wecom_path).read_text(encoding="utf-8"))
+        bots = json.loads(Path(bots_path).read_text(encoding="utf-8"))
+        wecom_dir = Path(wecom_dir_arg)
 
-        default_allow = ""
-        default_admin = ""
-        routes = {}
-        if Path(routes_path).is_file():
-            loaded = json.loads(Path(routes_path).read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                routes = loaded
-
-        top_allow = wecom.get("allow_from")
-        if isinstance(top_allow, str) and top_allow.strip():
-            default_allow = top_allow.strip()
-        elif routes:
-            ids = []
-            for entry in routes.values():
-                if isinstance(entry, dict):
-                    uid = entry.get("wecom")
-                    if isinstance(uid, str):
-                        uid = uid.strip()
-                        if uid and uid not in ids:
-                            ids.append(uid)
-            if ids:
-                default_allow = ",".join(ids)
-        if not default_allow:
-            default_allow = "*"
-
-        top_admin = wecom.get("admin_from")
-        if isinstance(top_admin, str) and top_admin.strip():
-            default_admin = top_admin.strip()
-        elif isinstance(routes.get("me"), dict):
-            me_uid = routes["me"].get("wecom")
-            if isinstance(me_uid, str) and me_uid.strip():
-                default_admin = me_uid.strip()
-
-        raw_bots = wecom.get("bots")
-        has_top_bot = wecom.get("bot_id") and (
-            wecom.get("secret") or wecom.get("bot_secret")
-        )
-        if isinstance(raw_bots, dict) and raw_bots:
-            bots = raw_bots
-        elif has_top_bot:
-            default_project = wecom.get("default_project") or "codex-openai"
-            bots = {default_project: wecom}
-        else:
+        if not isinstance(bots, dict) or not bots:
             raise SystemExit(
-                "cc-connect: wecom.json requires bot_id/secret or 'bots'"
+                "cc-connect: cc-connect.json must map project names to bots"
             )
 
         lines = [
@@ -134,14 +110,16 @@
         ]
 
         for name, cred in bots.items():
-            if name not in targets:
-                valid = ", ".join(sorted(targets))
-                raise SystemExit(
-                    f"cc-connect: unknown project {name!r}; valid: {valid}"
-                )
             if not isinstance(cred, dict):
                 raise SystemExit(
                     f"cc-connect: bot entry {name!r} must be an object"
+                )
+            agent_key = cred.get("agent") or name
+            if agent_key not in targets:
+                valid = ", ".join(sorted(targets))
+                raise SystemExit(
+                    f"cc-connect: unknown target {agent_key!r} for bot "
+                    f"{name!r}; valid: {valid}"
                 )
             bot_id = cred.get("bot_id")
             bot_secret = cred.get("bot_secret") or cred.get("secret")
@@ -149,19 +127,34 @@
                 raise SystemExit(
                     f"cc-connect: bot {name!r} missing bot_id or secret"
                 )
+
+            # Each WeCom bot is bound to exactly one contact (default: "nemo").
+            contact = cred.get("contact")
+            if not isinstance(contact, str) or not contact.strip():
+                contact = default_contact
+            else:
+                contact = contact.strip()
+
             cred_allow = cred.get("allow_from")
-            allow_from = (
-                cred_allow.strip()
-                if isinstance(cred_allow, str) and cred_allow.strip()
-                else default_allow
-            )
+            if isinstance(cred_allow, str) and cred_allow.strip():
+                allow_from = cred_allow.strip()
+            else:
+                allow_from = contact_wecom(wecom_dir, contact)
+            if not allow_from:
+                raise SystemExit(
+                    f"cc-connect: bot {name!r} has no WeCom userid for "
+                    f"contact {contact!r}"
+                )
+
             cred_admin = cred.get("admin_from")
-            admin_from = (
-                cred_admin.strip()
-                if isinstance(cred_admin, str) and cred_admin.strip()
-                else default_admin
-            )
-            spec = targets[name]
+            if isinstance(cred_admin, str) and cred_admin.strip():
+                admin_from = cred_admin.strip()
+            elif cred.get("admin") is False:
+                admin_from = ""
+            else:
+                admin_from = allow_from
+
+            spec = targets[agent_key]
             opts = dict(spec["options"])
             work_dir = cred.get("work_dir")
             if isinstance(work_dir, str) and work_dir.strip():
@@ -218,13 +211,22 @@
     config_file="$runtime_dir/config.toml"
     ${render-config} \
       ${targets-json} \
-      ${lib.escapeShellArg "${config.xdg.configHome}/cc-connect/wecom.json"} \
-      ${lib.escapeShellArg "${config.xdg.configHome}/agent-notify/routes.json"} \
+      ${lib.escapeShellArg "${config.xdg.configHome}/cc-connect/bots.json"} \
+      ${lib.escapeShellArg wecom-contacts-dir} \
+      ${lib.escapeShellArg default-contact} \
       ${lib.escapeShellArg "${config.xdg.stateHome}/cc-connect"} \
       "$config_file"
     exec ${lib.getExe cc-connect-pkg} -config "$config_file"
   '';
 in {
+  my.secrets.files.cc-connect = {
+    scope = "host";
+    file = "cc-connect.json";
+    format = "json";
+    path = "${config.xdg.configHome}/cc-connect/bots.json";
+    mode = "0600";
+  };
+
   home.packages = [cc-connect-pkg];
 
   systemd.user.services.cc-connect = {
@@ -243,6 +245,7 @@ in {
         "XDG_CACHE_HOME=${config.xdg.cacheHome}"
         "XDG_CONFIG_HOME=${config.xdg.configHome}"
         "XDG_STATE_HOME=${config.xdg.stateHome}"
+        "AGENT_NOTIFY_SKIP_WECOM=1"
       ];
       ExecStart = "${launcher}";
       Restart = "on-failure";
