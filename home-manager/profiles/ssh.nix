@@ -3,34 +3,78 @@
   config,
   lib,
   pkgs,
+  hostname,
+  cfg,
   ...
 }: let
   nc = lib.getExe pkgs.netcat;
-  authorized-keys = pkgs.writeText "authorized_keys" (lib.concatStringsSep "\n" self.user-pubkeys + "\n");
-  public-hosts = lib.filterAttrs (_: cfg: cfg.public) self.hosts;
-  mk-public-secret = hostname: _: {
-    name = "text/public-ips/${hostname}";
+  host-authorized-keys = self.authorized-keys-for hostname;
+  authorized-keys = pkgs.writeText "authorized_keys" (
+    if host-authorized-keys == []
+    then ""
+    else lib.concatStringsSep "\n" host-authorized-keys + "\n"
+  );
+  public-hosts = lib.filterAttrs (_: host-cfg: host-cfg.public) self.hosts;
+  mk-public-secret = name: _: {
+    name = "text/public-ips/${name}";
     value = {
       sopsFile = self.sops.text.public-ips-file;
-      key = hostname;
+      key = name;
       format = "json";
     };
   };
-  mk-public-block = hostname: cfg: let
-    ip = config.sops.placeholder."text/public-ips/${hostname}";
+  mk-public-block = name: host-cfg: let
+    ip = config.sops.placeholder."text/public-ips/${name}";
     route =
-      if cfg.domestic
+      if host-cfg.domestic
       then "    RemoteForward 7890 127.0.0.1:7890"
       else "    ProxyCommand ${nc} -X 5 -x 127.0.0.1:7890 %h %p";
   in ''
-    Host ${hostname}
+    Host ${name}
       HostName ${ip}
-      HostKeyAlias ${hostname}
-      User ${cfg.user}
+      HostKeyAlias ${name}
+      User ${host-cfg.user}
 
-    Match host ${hostname} exec "${nc} -z 127.0.0.1 7890"
+    Match host ${name} exec "${nc} -z 127.0.0.1 7890"
     ${route}
   '';
+
+  # Priority order matches OpenSSH first-match-wins: host > trusted > common > public-hosts.
+  ssh-config-scopes = builtins.filter (entry: builtins.pathExists entry.path) (
+    lib.optionals (cfg.age-recipient != null) [
+      {
+        scope = "host";
+        path = self.sops.dirs.host hostname + "/ssh-config";
+      }
+    ]
+    ++ lib.optionals (cfg.trusted && cfg.age-recipient != null) [
+      {
+        scope = "trusted";
+        path = self.sops.dirs.trusted + "/ssh-config";
+      }
+    ]
+    ++ lib.optionals (cfg.age-recipient != null) [
+      {
+        scope = "common";
+        path = self.sops.dirs.common + "/ssh-config";
+      }
+    ]
+  );
+
+  ssh-config-secrets = builtins.listToAttrs (map (entry: {
+      name = "ssh-config/${entry.scope}";
+      value = {
+        inherit (entry) scope;
+        file = "ssh-config";
+        key = "";
+        format = "binary";
+      };
+    })
+    ssh-config-scopes);
+
+  ssh-host-blocks =
+    (map (entry: config.sops.placeholder."file/ssh-config/${entry.scope}") ssh-config-scopes)
+    ++ (lib.mapAttrsToList mk-public-block public-hosts);
 in {
   programs.ssh = {
     enable = true;
@@ -58,22 +102,24 @@ in {
     };
   };
 
+  my.secrets.files = ssh-config-secrets;
+
   # One sops secret per public host (key = hostname). The template below is
-  # rendered at activation time: placeholders become the decrypted IPs, so
-  # the plaintext never enters the Nix store or the repository.
+  # rendered at activation time: placeholders become decrypted content, so
+  # plaintext never enters the Nix store or the repository.
   sops.secrets = builtins.listToAttrs (lib.mapAttrsToList mk-public-secret public-hosts);
 
-  sops.templates."ssh-public-hosts" = {
-    path = "${config.home.homeDirectory}/.ssh/config.d/zz-public-hosts";
+  sops.templates."ssh-hosts" = {
+    path = "${config.home.homeDirectory}/.ssh/config.d/hosts";
     mode = "0600";
-    content =
-      lib.concatStringsSep "\n"
-      (lib.mapAttrsToList mk-public-block public-hosts);
+    content = lib.concatStringsSep "\n" ssh-host-blocks;
   };
 
   home.activation = {
-    create-ssh-socket-dir = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      $DRY_RUN_CMD mkdir -m 700 -p $VERBOSE_ARG ${config.home.homeDirectory}/.ssh/sockets
+    create-ssh-dirs = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      $DRY_RUN_CMD mkdir -m 700 -p $VERBOSE_ARG \
+        ${config.home.homeDirectory}/.ssh/config.d \
+        ${config.home.homeDirectory}/.ssh/sockets
     '';
 
     write-authorized-keys-file = lib.hm.dag.entryAfter ["writeBoundary"] ''

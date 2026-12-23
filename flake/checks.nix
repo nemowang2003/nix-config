@@ -82,10 +82,20 @@
             pkgs.runCommand "codex-mutable-config" {} ''
               touch "$out"
             '';
-        host-eval = assert builtins.deepSeq ([self.user-pubkeys] ++ host-evaluations) true;
-          pkgs.runCommand "host-eval" {} ''
-            touch "$out"
-          '';
+        host-eval = let
+          untrusted-pubkeys = lib.mapAttrsToList (_: host: host.user-pubkey) (
+            lib.filterAttrs (_: host: !host.trusted && host.user-pubkey != null) self.hosts
+          );
+          no-untrusted-in-user-pubkeys =
+            lib.all (key: !(lib.elem key self.user-pubkeys)) untrusted-pubkeys;
+          all-authorized-keys =
+            lib.mapAttrsToList (hostname: _: self.authorized-keys-for hostname) self.hosts;
+        in
+          assert lib.assertMsg no-untrusted-in-user-pubkeys "Untrusted hosts must not be exported in self.user-pubkeys";
+          assert builtins.deepSeq ([self.user-pubkeys all-authorized-keys] ++ host-evaluations) true;
+            pkgs.runCommand "host-eval" {} ''
+              touch "$out"
+            '';
         claude-official-home = let
           valid = lib.all (home: let
             c = home.config;

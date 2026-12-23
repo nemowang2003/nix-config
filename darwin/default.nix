@@ -23,7 +23,7 @@
       users.users.${cfg.user} = {
         name = cfg.user;
         home = "/Users/${cfg.user}";
-        openssh.authorizedKeys.keys = self.user-pubkeys;
+        openssh.authorizedKeys.keys = self.authorized-keys-for hostname;
       };
 
       system = {

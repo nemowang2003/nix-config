@@ -10,7 +10,8 @@ package 或配置字段，具体定义以链接中的代码为准。
 | 输出入口 | 定义位置 | 用途与主要使用者 |
 | --- | --- | --- |
 | `self.hosts` | [hosts.nix](hosts.nix) | 主机注册表；配置构建、secret 接收者、检查与主机相关 profiles 都从这里取机器元数据。 |
-| `self.user-pubkeys` | [hosts.nix](hosts.nix) | 注册表中的 SSH 公钥列表；供系统授权、Home Manager SSH 配置及 `gh-keysync` 使用。 |
+| `self.user-pubkeys` | [hosts.nix](hosts.nix) | `trusted` 主机的 SSH 公钥列表；供 `gh-keysync` 与默认主机授权使用。 |
+| `self.authorized-keys-for` | [hosts.nix](hosts.nix) | 按主机名解析允许登录该主机的 SSH 公钥列表（默认所有 `trusted` 主机，可按主机覆写）；供系统授权与 Home Manager SSH 配置使用。 |
 | `self.darwinConfigurations.<host>` | [configurations.nix](configurations.nix) | macOS 系统配置，供 `darwin-rebuild` 使用。 |
 | `self.nixosConfigurations.<host>` | [configurations.nix](configurations.nix) | NixOS/WSL 系统配置，供 `nixos-rebuild` 使用。 |
 | `self.genericConfigurations.<host>` | [configurations.nix](configurations.nix) | generic Linux 的模块求值结果；`generic-rebuild` 使用其中的系统 activation package。 |

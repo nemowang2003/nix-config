@@ -39,7 +39,7 @@
           "wheel"
           "networkmanager"
         ];
-        openssh.authorizedKeys.keys = self.user-pubkeys;
+        openssh.authorizedKeys.keys = self.authorized-keys-for hostname;
       };
 
       programs = {

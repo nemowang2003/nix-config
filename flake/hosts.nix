@@ -9,10 +9,12 @@
     platform ? "native", # for linux. "native" "wsl" ... for nixos, "generic" for non-nixos
     trusted ? false,
     user-pubkey ? null,
+    authorized-hosts ? null, # null defaults to all trusted hosts with a user-pubkey
+    extra-authorized-keys ? [],
     age-recipient ? null,
     public ? false,
   }: {
-    inherit arch user domestic determinate platform trusted user-pubkey age-recipient public;
+    inherit arch user domestic determinate platform trusted user-pubkey authorized-hosts extra-authorized-keys age-recipient public;
     isDarwin = isDarwin arch;
     isLinux = isLinux arch;
   };
@@ -35,6 +37,7 @@
       domestic = false;
       platform = "generic";
       public = true;
+      user-pubkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINrombbCPY6UThxf7LIWk8IC26L5f5POpbnGQDKegh33 nemo@sg-x01";
       age-recipient = "age1xfkzdpdpcq00y5kutfgw0uawqekv26h4e6hnvgdnxs7vd20esylq5fqwnk";
     };
     "ISKmini" = mkHost {
@@ -46,11 +49,23 @@
     };
     # hosts: more hosts here
   };
-  user-pubkeys =
-    lib.mapAttrsToList
-    (hostname: cfg: cfg.user-pubkey)
-    (lib.filterAttrs (hostname: cfg: cfg.user-pubkey != null) hosts);
+  trusted-hosts = lib.filterAttrs (_: cfg: cfg.trusted && cfg.user-pubkey != null) hosts;
+  user-pubkeys = lib.mapAttrsToList (_: cfg: cfg.user-pubkey) trusted-hosts;
+  authorized-keys-for = hostname: let
+    host-cfg = hosts.${hostname};
+    allowed-hosts =
+      if host-cfg.authorized-hosts == null
+      then builtins.attrNames trusted-hosts
+      else host-cfg.authorized-hosts;
+    resolve-host-key = target: let
+      target-cfg = assert lib.assertMsg (hosts ? ${target}) "hosts.${hostname}.authorized-hosts references unknown host '${target}'";
+        hosts.${target};
+    in
+      assert lib.assertMsg (target-cfg.user-pubkey != null) "hosts.${hostname}.authorized-hosts references host '${target}' without user-pubkey";
+        target-cfg.user-pubkey;
+  in
+    lib.unique ((map resolve-host-key allowed-hosts) ++ host-cfg.extra-authorized-keys);
 in {
-  flake = {inherit hosts user-pubkeys;};
+  flake = {inherit hosts user-pubkeys authorized-keys-for;};
   systems = lib.unique (lib.catAttrs "arch" (builtins.attrValues hosts));
 }
