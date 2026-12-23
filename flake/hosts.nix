@@ -37,6 +37,13 @@
       public = true;
       age-recipient = "age1xfkzdpdpcq00y5kutfgw0uawqekv26h4e6hnvgdnxs7vd20esylq5fqwnk";
     };
+    "ISKmini" = mkHost {
+      determinate = true;
+      platform = "generic";
+      trusted = true;
+      user-pubkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMMK65UVVsrwtmUp7JWDNNo1orqVw5ssLJ3V9Z+LSrUy nemo@ISKmini";
+      age-recipient = "age1hpxzzyr5vydmv226raadtdc9maf6j7ffnepqwpehsm86g2sxeqfsr44n02";
+    };
     # hosts: more hosts here
   };
   user-pubkeys =
