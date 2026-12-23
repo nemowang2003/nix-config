@@ -17,7 +17,7 @@ package 或配置字段，具体定义以链接中的代码为准。
 | `self.genericConfigurations.<host>` | [configurations.nix](configurations.nix) | generic Linux 的模块求值结果；`generic-rebuild` 使用其中的系统 activation package。 |
 | `self.homeConfigurations.<user>@<host>` | [configurations.nix](configurations.nix) | 每台注册主机的独立 Home Manager 配置，供 `home-manager switch` 使用。 |
 | `self.packages.<system>` | [packages.nix](packages.nix)、[devshell.nix](devshell.nix) | 导出 [packages/](../packages/) 中的配置关联程序、独立工具 flake inputs 提供的程序，以及 devshell 生成的 `sops-yaml`；模块通过此入口引用 package。 |
-| `self.checks.<system>` | [checks.nix](checks.nix) | 自动收集 package 的 `passthru.tests`，构建本地 Python 应用并运行测试，检查转写依赖锁、本地推理 CLI 与注册主机的配置求值；由 `nix flake check` 执行。 |
+| `self.checks.<system>` | [checks.nix](checks.nix) | 自动收集 package 的 `passthru.tests`，验证外部 Python 应用的依赖锁与单元测试、配置不变量、Caddy 网关及注册主机的配置求值；由 `nix flake check` 执行。 |
 | `self.devShells.<system>.default` | [devshell.nix](devshell.nix)、[formatter.nix](formatter.nix)、[pre-commit.nix](pre-commit.nix) | 开发环境、部署和检查命令；启动时设置 sops 密钥环境并生成 `.sops.yaml`、`ruff.toml` 和 `.pre-commit-config.yaml`。 |
 | `self.formatter.<system>` | [formatter.nix](formatter.nix) | `nix fmt` 的入口，通过 treefmt 调度 Alejandra 和 Ruff。 |
 | `self.formatter-settings` | [formatter.nix](formatter.nix) | 共享格式化规则；其中的 `ruff` 同时供 nixago 和 Home Manager 全局 Ruff 配置使用。 |
@@ -45,7 +45,7 @@ nix eval .#checks.aarch64-darwin --apply builtins.attrNames --json
 nix eval '.#homeConfigurations."nemo@nb-d01".config.home.stateVersion'
 ```
 
-Agent 工具（`agent-history`、`agent-notify`）以及其它独立应用
+Agent 工具（`agent-history`、`agent-notify`、`agent-wecom-relay`）以及其它独立应用
 （`audio-transcribe`、`llama-on-demand`、`diffusion`、`ja2zh-srt`、`subsonic-middleware`）
 均维护在各自仓库和 `uv.lock` 中，通过 flake inputs 引入，并用 `follows` 共享本仓库声明的
 `nixpkgs`、`pyproject-nix`、`uv2nix` 和 `pyproject-build-systems` 输入。
@@ -55,8 +55,9 @@ Agent 工具（`agent-history`、`agent-notify`）以及其它独立应用
 系统与 Home Manager 模块通过 special arguments 接收 `self`、`inputs`、
 `hostname` 和注册表中的 `cfg`。这些参数的传递路径见
 [configurations.nix](configurations.nix)。私有模块选项的导航见
-[Home Manager modules](../home-manager/modules/README.md) 和
-[Darwin modules](../darwin/modules/README.md)。
+[Home Manager modules](../home-manager/modules/README.md)、
+[Darwin modules](../darwin/modules/README.md) 与主机专用的
+[dt-w01 Home Manager modules](../hosts/dt-w01/home-manager/modules/README.md)。
 
 ## 更新规则
 

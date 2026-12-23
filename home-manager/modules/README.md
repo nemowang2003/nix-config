@@ -70,12 +70,12 @@ assets 和可选的 agent 元数据。公共技能位于
 的私有技能和运行时插件仍由各 home 独立管理。技能描述是发现入口，不把全文塞进
 全局 instructions；技能使用当前 agent 的加载和委派工具，不依赖特定模型。
 
-公共目录保留原有 `pro-brief`、`python-project-flake`，并加入调试
-`diagnosing-bugs`、独立审查 `code-review`、会话复盘 `retro`、指令维护
-`writing-for-agents`、交接 `handoff`、领域语言 `domain-modeling`、测试先行
-`tdd` 和按依赖组织实现 `implement-spec`。后八项由 Matt Pocock 的 skills
-适配而来，各自保留固定版本的来源链接和 MIT 许可证。适配版使用本地验收条件，
-无需预设 issue tracker；不强加确认门槛，提交与集成遵循当前仓库规则。
+公共目录包含原有的 `pro-brief`、`python-project-flake`，八项从 Matt Pocock 的
+skills 适配的工程流程技能（`diagnosing-bugs`、`code-review`、`retro`、
+`writing-for-agents`、`handoff`、`domain-modeling`、`tdd`、`implement-spec`），
+科研审查技能 `research-gate` 与 `experiment-audit`，以及显式跨代理委派技能
+`delegate`（见下文）。Matt Pocock 适配版各自保留固定版本的来源链接和 MIT 许可证，
+使用本地验收条件，无需预设 issue tracker，不强加确认门槛，提交与集成遵循当前仓库规则。
 
 Codex 专用的 [`astra-orchestrator`](../profiles/agents/codex/skills/astra-orchestrator/SKILL.md)
 通过 `programs.codex.skills` 分发到各 Codex home。其 `agents/openai.yaml` 设置
@@ -98,7 +98,9 @@ codex -m gpt-6-astra -c agents.enabled=true '$astra-orchestrator 实现已确认
 `programs.antigravity-cli`（`mutableSettings = true`）将默认模式和审批策略合入
 `~/.gemini/antigravity-cli/settings.json`，保留工作区信任、权限规则和其他设置。
 默认接受工作区编辑、自动放行未被规则覆盖的工具调用，并自动通过产物审查。
-允许访问工作区外的文件，终端沙箱关闭。
+允许访问工作区外的文件，终端沙箱关闭，并开启 `sharedServer = "auto-start"`
+以支持断连续接。`agy` 启动器默认注入 `AGY_CLI_MAC_OPTION_AS_ALT=0`，避免
+macOS 中文输入法引号被误判为 Option 快捷键。
 在 `agy` 内输入 `/resume` 打开历史会话选择器，按 `Ctrl+F` 切换工作区分组。
 
 ## 跨代理原生 CLI 委派（`delegate` 技能）
@@ -169,7 +171,9 @@ codex-forall app-server daemon update --from-cli --yes
 适合交给外部工具管理的配置；CCSwitch home 用它排除 provider、模型及 model catalog。
 `hooks-for-home` 接受额外 home 的绝对路径并生成 hooks，默认返回顶层 `hooks`；
 也可以用 `homes.<名称>.hooks` 单独覆盖。共享 [Codex profile](../profiles/agents/codex/default.nix)
-为各 home 配置 `agent-notify notify codex` Stop hook。
+为各 home 配置 `agent-notify notify codex` Stop hook，activation 中的
+`trust-codex-hooks` 会自动将 Nix store 管理的 `hooks.json` 哈希写入各 home 的
+`config.toml`（`hooks.state`）以保持受信任状态。
 
 所有 home 都使用显式名称，是为了避免在 `$HOME` 运行其他 home 时，把另一份
 `~/.codex` 全局配置识别为 project-local 配置。Codex 0.162.1 只跳过与当前
@@ -242,8 +246,13 @@ Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerCh
 由 sops 接收者控制。登记 trusted 文件的 profile 应按 `cfg.trusted` 门控。
 没有指定落地路径的条目仍可通过 sops placeholder 使用。
 
-当前 [2FA profile](../profiles/2fa.nix) 使用 `my.secrets.files`，将加密 JSON
-树的文件内容按原相对路径分发到 `~/.config/2fa/`，并只在 trusted 主机启用。
+当前 `my.secrets.files` 的主要使用者包括：
+
+- [2FA profile](../profiles/2fa.nix)：将加密 JSON 树按原相对路径分发到 `~/.config/2fa/`（仅 trusted 主机）。
+- [notifications.nix](../profiles/agents/notifications.nix)：按当前主机可访问的作用域扫描 `contacts/*.json` 并展开到 `~/.config/contacts/`。
+- [ssh.nix](../profiles/ssh.nix)：按 `host > trusted > common` 优先级汇总加密 `ssh-config` 片段，结合 `public-ips` 渲染 `~/.ssh/config.d/hosts`。
+- [wecom-relay.nix](../../hosts/dt-w01/home-manager/profiles/wecom-relay.nix)：`dt-w01` 企微机器人凭据。
+
 env 的分组文件由模块自动处理，不需要逐变量登记。
 
 ## 更新规则

@@ -27,7 +27,7 @@ Use the devshell via direnv or `nix develop`.
 - `nix run .#generic-rebuild [build|switch] [--flake <flake>]`: build or activate the current host's `genericConfigurations.<host>.config.system.build.activationPackage`; it resolves the host from `hostname -s`, and `switch` must run as root (the `rebuild` devshell command calls it on generic Linux).
 - `update`: require a clean Git worktree, run `nix flake update`, commit tracked changes as `update: YYYY-MM-DD`, then run `rebuild`.
 - `nix flake check`: run package tests and evaluate configurations for all hosts declared in `.#hosts`.
-- `gh-keysync`: publish declared SSH public keys to GitHub.
+- `gh-keysync`: publish trusted hosts' SSH public keys (`self.user-pubkeys`) to GitHub.
 - `sops <path>`: edit encrypted secrets in-place (e.g. `sops secrets/trusted/2fa.json`);
   the devshell startup hook keeps `.sops.yaml` in sync so recipients are picked
   from each path's creation rule.
@@ -46,8 +46,9 @@ nix eval .#user-pubkeys --json
 Maintain [flake/README.md](flake/README.md) as the navigation index for public
 flake output entrypoints (`self.*`). Maintain `modules/README.md` in module
 directories that declare private `my.*` option groups; the current indexes are
-[Home Manager](home-manager/modules/README.md) and
-[Darwin](darwin/modules/README.md).
+[Home Manager](home-manager/modules/README.md),
+[Darwin](darwin/modules/README.md), and host-local
+[dt-w01](hosts/dt-w01/home-manager/modules/README.md).
 
 When adding, removing, or renaming an output entrypoint or private option group,
 or changing its purpose or usage, update the corresponding README in the same
@@ -90,8 +91,9 @@ nix flake check
 ```
 
 `flake/checks.nix` automatically collects each package's `passthru.tests` as
-`<package>-<test>`. External Python applications (`agent-history`, `agent-notify`, `audio-transcribe`,
-`llama-on-demand`) maintain their own `uv.lock` and unit tests in their repositories.
+`<package>-<test>`. Standalone Python flake inputs (`agent-history`, `agent-notify`,
+`agent-wecom-relay`, `audio-transcribe`, `diffusion`, `ja2zh-srt`, `llama-on-demand`,
+`subsonic-middleware`) maintain their own `uv.lock` and unit tests in their repositories.
 Build changed packages separately to verify their final wrappers and assets.
 
 ## Pull Request Guidelines
