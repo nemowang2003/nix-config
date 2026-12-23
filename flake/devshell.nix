@@ -78,7 +78,12 @@
               echo 'update: uncommitted changes; commit or stash them before updating.' >&2
               exit 1
             fi
-            nix flake update
+            (
+              if github_token="$(${gh} auth token --hostname github.com 2>/dev/null)" && [[ -n "$github_token" ]]; then
+                export NIX_CONFIG+=$'\n'"extra-access-tokens = github.com=$github_token"
+              fi
+              nix flake update
+            )
             git commit --verbose --all -m "update: $(date +%Y-%m-%d)"
             rebuild
           '';
