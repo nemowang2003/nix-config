@@ -32,10 +32,21 @@
     ${lib.escapeShellArgs notify-args}
     printf '%s\n' '{"decision":"allow"}'
   '';
+  # Prevent agy's macOS Option-as-Alt heuristic from treating Chinese IME quotes (“ / ‘) as Alt+[ / Alt+].
+  agy-package = pkgs.symlinkJoin {
+    name = "antigravity-cli-wrapped-${lib.getVersion pkgs.llm-agents.antigravity-cli}";
+    paths = [pkgs.llm-agents.antigravity-cli];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    meta = pkgs.llm-agents.antigravity-cli.meta // {mainProgram = "agy";};
+    postBuild = ''
+      wrapProgram "$out/bin/agy" \
+        --set-default AGY_CLI_MAC_OPTION_AS_ALT 0
+    '';
+  };
 in {
   programs.antigravity-cli = {
     enable = true;
-    package = pkgs.llm-agents.antigravity-cli;
+    package = agy-package;
     mutableSettings = true;
     settings = {
       agentMode = "accept-edits";
@@ -43,6 +54,7 @@ in {
       artifactReviewPolicy = "always-proceed";
       allowNonWorkspaceAccess = true;
       enableTerminalSandbox = false;
+      sharedServer = "auto-start";
     };
   };
 
