@@ -1,0 +1,6 @@
+interface:
+  display_name: "Delegate"
+  short_description: "Delegate explicitly requested tasks to other local CLI agents (Codex, Claude Code, Antigravity)"
+
+policy:
+  allow_implicit_invocation: false

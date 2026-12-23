@@ -80,7 +80,7 @@
       hooks = mk-stop-hooks "claude-ccswitch";
     });
 in {
-  # Consumers (acpx, cc-connect, checks) read every config directory that can
+  # Consumers (agent-history, cc-connect, checks) read every config directory that can
   # own a Claude Code session.
   my.claude.home-directories = claude-homes;
 

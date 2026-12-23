@@ -9,7 +9,7 @@ This flake manages a fleet of diverse machines (darwin, wsl, native nixos, and g
 - `hosts/`: Per-host specific configurations.
 - `nixos/`, `darwin/`, `generic/`, `home-manager/`: Shared modules and profiles.
 - `flake/`: Flake modules: host registry, configuration builders, packages, checks, formatting, and devshell.
-- `packages/`: Configuration-coupled local utilities and unpackaged CLI tools (`2fa`, `acpx`, `cc-connect`, `generic-rebuild`, `rdp-active`, `wsl-windows-path`), combined with standalone application inputs (including `agent-notify`) in the flake's `packages` output.
+- `packages/`: Configuration-coupled local utilities and unpackaged CLI tools (`2fa`, `cc-connect`, `generic-rebuild`, `rdp-active`, `wsl-windows-path`), combined with standalone application inputs (including `agent-history` and `agent-notify`) in the flake's `packages` output.
 - `lib/`: Shared helper functions.
 - `secrets/`: sops-encrypted environment and file secrets.
 

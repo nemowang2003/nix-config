@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `my.agents` | [agents.nix](agents.nix) | `context` 汇总公共全局指令，`context-text` 是渲染结果；`skills` 按名称登记公共技能目录。各 agent 集成负责分发到自己的指令与技能位置，包括独立 home。由 [agents profile](../profiles/agents/default.nix) 声明公共内容，主机可追加。 |
 | `my.codex` | [codex.nix](codex.nix) | 包装上游 `programs.codex`，生成独立的官方与可扩展的额外 home，组合 instructions，并在 activation 时通过 Home Manager `mkImpureConfigMerger` 合并可写配置；由 [Codex profile](../profiles/agents/codex/default.nix) 和主机覆盖使用。 |
-| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `acpx` 与 dt-w01 `cc-connect` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
+| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `agent-history` 与 dt-w01 `cc-connect` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
 | `my.secrets` | [secrets.nix](secrets.nix) | `files` 登记整文件或 keyed secret 的来源和落地路径。模块还自动 materialize 可用的分组 env 文件，供 zsh 导出环境变量。 |
 
 ## 全局 agent 指令
@@ -101,14 +101,13 @@ codex -m gpt-6-astra -c agents.enabled=true '$astra-orchestrator 实现已确认
 允许访问工作区外的文件，终端沙箱关闭。
 在 `agy` 内输入 `/resume` 打开历史会话选择器，按 `Ctrl+F` 切换工作区分组。
 
-## acpx 跨代理委派
+## 跨代理原生 CLI 委派（`delegate` 技能）
 
-[acpx profile](../profiles/agents/acpx.nix) 安装 `acpx`，并为所有声明的 Codex
-homes、Claude 配置目录和 Antigravity CLI 生成稳定路径的 ACP 包装命令
-（`acp-codex-*`、`acp-claude-*`、`acp-agy`），登记到 `~/.acpx/config.json`
-（`ttl = 30`，空闲 30 秒自动释放队列进程与会话锁）。配合显式共享技能 `acpx`
-（`allow_implicit_invocation = false` / `disable-model-invocation: true`），
-仅在用户手动调用时跨异构代理委派。
+公共技能 [delegate](../profiles/agents/skills/delegate/SKILL.md)（显式调用：
+`allow_implicit_invocation = false` / `disable-model-invocation: true`）
+在用户手动触发 `/delegate` 或 `$delegate` 时，指导主代理直接调用本地
+`codex exec`、`claude -p`、`agy -p` 原生无头命令（原生支持 `--model`、思考强度、
+只读沙箱与 `resume` 续接，无需额外 ACP/MCP 中间层）。
 
 ## Codex 的可写配置
 
@@ -132,7 +131,7 @@ activation 只维护声明的配置，不检查、猜测或迁移旧 home，也�
 PATH 中辅助命令的后缀；新增辅助命令时扩展此列表，避免覆盖启动器。
 `agent-notify`（独立仓库 `nemowang2003/agent-notify`）保留在 PATH 中，用于 Stop hook 通知与手动 `drain`。
 每个额外 home 继承声明的 instructions、skills、rules、MCP、配置与普通 profiles。
-跨代理/跨 home 委派统一由 [acpx profile](../profiles/agents/acpx.nix) 与显式 `acpx` 技能承担；activation 同时清理旧 `mcp_servers.codex-crosshome-subagent`、`mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
+跨代理/跨 home 委派由显式共享技能 `delegate` 直接调用原生无头 CLI 承担；activation 同时清理旧 `mcp_servers.codex-crosshome-subagent`、`mcp_servers.codex-worker` 和已废弃的 agent LSP MCP 条目。
 认证、session、运行时模型选择和自行安装的 plugins/skills 各自独立，不复制其他 home 的运行时文件。
 WCY 仅声明空 home，使用公共配置与默认 OpenAI provider。
 `codex-ccswitch`（`~/.codex-ccswitch`）与 `claude-ccswitch`（`~/.claude-ccswitch`）共同由
@@ -174,8 +173,8 @@ codex-forall app-server daemon update --from-cli --yes
 `homes.<名称>.removed-paths`、`profile-removed-paths` 分别清理官方配置、额外 home 配置和
 普通 profile 的旧路径。旧 profile 的模型偏好和历史如何迁移，也由用户手动决定。
 
-只读 `home-directories` 列出所有 home 的绝对路径，供 `agent-history`、
-`acpx` 和 dt-w01 的 `cc-connect` 服务使用。
+只读 `home-directories` 列出所有 home 的绝对路径，供 `agent-history`
+和 dt-w01 的 `cc-connect` 服务使用。
 
 Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerChan 通知
 （本机 CLI 显式指向 `$XDG_CONFIG_HOME/contacts/serverchan/nemo`，标题为
