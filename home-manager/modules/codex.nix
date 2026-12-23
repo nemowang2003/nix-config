@@ -250,7 +250,7 @@ in {
           jqOperation =
             if removed-paths == []
             then "$dynamic * $static"
-            else "($dynamic * $static) | delpaths(${builtins.toJSON removed-paths})";
+            else "($dynamic * $static) | reduce ${builtins.toJSON removed-paths}[] as $p (.; if (($p | length) == 1) or (try (getpath($p[:-1]) | type == \"object\") catch false) then delpaths([$p]) else . end)";
         }
       );
 
