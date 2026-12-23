@@ -8,7 +8,7 @@ Windows 侧的 **ChatGPT Desktop** 与 **Antigravity Desktop** 共用一份极�
   `secrets/common/contacts/serverchan.json` 自动解密落地）。
 - **企业微信**：自动读取 `~/.config/contacts/wecom/xyz`（由 `sops-nix` 从
   `secrets/hosts/dt-w01/contacts/wecom.json` 解密落地）并借 WSL 侧对应机器人的长连接
-  调用 `cc-connect send` 主动推给 `xyz`（ChatGPT Desktop 走 `codex-openai`，Antigravity
+  调用 `agent-wecom-relay send` 主动推给 `xyz`（ChatGPT Desktop 走 `codex-openai`，Antigravity
   Desktop 走 `antigravity`；这些机器人 `allow_from` 仅限 `nemo`，因此 `xyz` 回复不会触发本地
   agent；需在企微后台确保对应机器人可见范围包含 `xyz`）。
 

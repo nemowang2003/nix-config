@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `my.agents` | [agents.nix](agents.nix) | `context` 汇总公共全局指令，`context-text` 是渲染结果；`skills` 按名称登记公共技能目录。各 agent 集成负责分发到自己的指令与技能位置，包括独立 home。由 [agents profile](../profiles/agents/default.nix) 声明公共内容，主机可追加。 |
 | `my.codex` | [codex.nix](codex.nix) | 包装上游 `programs.codex`，生成独立的官方与可扩展的额外 home，组合 instructions，并在 activation 时通过 Home Manager `mkImpureConfigMerger` 合并可写配置；由 [Codex profile](../profiles/agents/codex/default.nix) 和主机覆盖使用。 |
-| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `agent-history` 与 dt-w01 `cc-connect` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
+| `my.claude` | [claude.nix](claude.nix) | `home-directories` 列出所有 Claude 配置目录（官方与各 provider home），供 `agent-history` 与 dt-w01 `agent-wecom-relay` 使用；由 [Claude Code profile](../profiles/agents/claude-code.nix) 登记。 |
 | `my.secrets` | [secrets.nix](secrets.nix) | `files` 登记整文件或 keyed secret 的来源和落地路径。模块还自动 materialize 可用的分组 env 文件，供 zsh 导出环境变量。 |
 
 ## 全局 agent 指令
@@ -174,7 +174,7 @@ codex-forall app-server daemon update --from-cli --yes
 普通 profile 的旧路径。旧 profile 的模型偏好和历史如何迁移，也由用户手动决定。
 
 只读 `home-directories` 列出所有 home 的绝对路径，供 `agent-history`
-和 dt-w01 的 `cc-connect` 服务使用。
+和 dt-w01 的 `agent-wecom-relay` 服务使用。
 
 Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerChan 通知
 （本机 CLI 显式指向 `$XDG_CONFIG_HOME/contacts/serverchan/nemo`，标题为
@@ -182,12 +182,12 @@ Stop hook 通过 `agent-notify notify <label> --url-file <path>` 发送 ServerCh
 [notifications.nix](../profiles/agents/notifications.nix) 按当前主机可访问的作用域
 自动扫描 `secrets/{common,trusted,hosts/<hostname>}/contacts/*.json` 并展开到
 `$XDG_CONFIG_HOME/contacts/<channel>/<person>`；其中 ServerChan 放在 `common/` 供所有主机使用，
-企业微信通讯录与 `cc-connect` 机器人凭据仅归属 `dt-w01`（`secrets/hosts/dt-w01/`）。
-在 `dt-w01` 上同时附带 `--cc-connect-project <project> --wecom-userid-file .../wecom/nemo --switch-hint`，
+企业微信通讯录与机器人凭据仅归属 `dt-w01`（`secrets/hosts/dt-w01/`）。
+在 `dt-w01` 上同时附带 `--wecom-relay-bot <bot> --wecom-userid-file .../wecom/nemo --switch-hint`，
 把各终端 home 的回复推到对应企微机器人并附带目录与 `/switch <session_id>` 提示
-（由 `cc-connect` 自身拉起的会话因带有 `CC_PROJECT`/`AGENT_NOTIFY_SKIP_WECOM` 自动跳过企微推送以免重复）。
-企业微信交互桥接由 dt-w01 的 `cc-connect` 用户服务承担（见
-[cc-connect.nix](../../hosts/dt-w01/home-manager/profiles/cc-connect.nix)），
+（由 `agent-wecom-relay` 自身拉起的会话因带有 `AGENT_RELAY_BOT`/`AGENT_NOTIFY_SKIP_WECOM` 自动跳过企微推送以免重复）。
+企业微信交互中继由 dt-w01 的 `agent-wecom-relay` 用户服务承担（见
+[wecom-relay.nix](../../hosts/dt-w01/home-manager/profiles/wecom-relay.nix)），
 从 `secrets/hosts/dt-w01/cc-connect.json` 映射各 `harness × home` 智能机器人，每个机器人仅绑定
 单一联系人（默认 `nemo`，读取 `$XDG_CONFIG_HOME/contacts/wecom/<contact>`）。
 

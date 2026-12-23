@@ -16,9 +16,9 @@
     ["mcp_servers" "rust-analyzer-lsp"]
     ["mcp_servers" "ty-lsp"]
   ];
-  cc-connect-enabled = hostname == "dt-w01";
+  wecom-relay-enabled = hostname == "dt-w01";
   mk-stop-hooks = codex-home: let
-    project = "codex-${lib.removePrefix ".codex-" (baseNameOf codex-home)}";
+    bot = "codex-${lib.removePrefix ".codex-" (baseNameOf codex-home)}";
   in {
     Stop = [
       {
@@ -34,13 +34,13 @@
                 "--url-file"
                 "${config.xdg.configHome}/contacts/serverchan/nemo"
               ]
-              ++ lib.optionals cc-connect-enabled [
-                "--cc-connect-project"
-                project
+              ++ lib.optionals wecom-relay-enabled [
+                "--wecom-relay-bot"
+                bot
                 "--wecom-userid-file"
                 "${config.xdg.configHome}/contacts/wecom/nemo"
-                "--cc-connect-bin"
-                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cc-connect)
+                "--wecom-relay-bin"
+                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-wecom-relay)
                 "--switch-hint"
               ]
             );

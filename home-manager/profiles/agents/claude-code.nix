@@ -8,8 +8,8 @@
 }: let
   native-claude = pkgs.llm-agents.claude-code;
   claude-notify = self.packages.${pkgs.stdenv.hostPlatform.system}.agent-notify;
-  cc-connect-enabled = hostname == "dt-w01";
-  mk-stop-hooks = project: {
+  wecom-relay-enabled = hostname == "dt-w01";
+  mk-stop-hooks = bot: {
     Stop = [
       {
         hooks = [
@@ -26,13 +26,13 @@
                 "--url-file"
                 "${config.xdg.configHome}/contacts/serverchan/nemo"
               ]
-              ++ lib.optionals cc-connect-enabled [
-                "--cc-connect-project"
-                project
+              ++ lib.optionals wecom-relay-enabled [
+                "--wecom-relay-bot"
+                bot
                 "--wecom-userid-file"
                 "${config.xdg.configHome}/contacts/wecom/nemo"
-                "--cc-connect-bin"
-                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cc-connect)
+                "--wecom-relay-bin"
+                (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.agent-wecom-relay)
                 "--switch-hint"
               ]
             );
@@ -80,7 +80,7 @@
       hooks = mk-stop-hooks "claude-ccswitch";
     });
 in {
-  # Consumers (agent-history, cc-connect, checks) read every config directory that can
+  # Consumers (agent-history, agent-wecom-relay, checks) read every config directory that can
   # own a Claude Code session.
   my.claude.home-directories = claude-homes;
 

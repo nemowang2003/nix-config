@@ -69,6 +69,12 @@
     agent-notify.inputs.uv2nix.follows = "uv2nix";
     agent-notify.inputs.pyproject-build-systems.follows = "pyproject-build-systems";
 
+    agent-wecom-relay.url = "github:nemowang2003/agent-wecom-relay";
+    agent-wecom-relay.inputs.nixpkgs.follows = "nixpkgs";
+    agent-wecom-relay.inputs.pyproject-nix.follows = "pyproject-nix";
+    agent-wecom-relay.inputs.uv2nix.follows = "uv2nix";
+    agent-wecom-relay.inputs.pyproject-build-systems.follows = "pyproject-build-systems";
+
     audio-transcribe.url = "github:nemowang2003/audio-transcribe";
     audio-transcribe.inputs.nixpkgs.follows = "nixpkgs";
     audio-transcribe.inputs.pyproject-nix.follows = "pyproject-nix";

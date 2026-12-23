@@ -8,7 +8,7 @@
 }: let
   packages = self.packages.${pkgs.stdenv.hostPlatform.system};
   context = config.my.agents.context-text;
-  cc-connect-enabled = hostname == "dt-w01";
+  wecom-relay-enabled = hostname == "dt-w01";
   notify-args =
     [
       (lib.getExe packages.agent-notify)
@@ -19,13 +19,13 @@
       "--url-file"
       "${config.xdg.configHome}/contacts/serverchan/nemo"
     ]
-    ++ lib.optionals cc-connect-enabled [
-      "--cc-connect-project"
+    ++ lib.optionals wecom-relay-enabled [
+      "--wecom-relay-bot"
       "antigravity"
       "--wecom-userid-file"
       "${config.xdg.configHome}/contacts/wecom/nemo"
-      "--cc-connect-bin"
-      (lib.getExe packages.cc-connect)
+      "--wecom-relay-bin"
+      (lib.getExe packages.agent-wecom-relay)
       "--switch-hint"
     ];
   notify-hook = pkgs.writeShellScript "agy-stop-notify" ''

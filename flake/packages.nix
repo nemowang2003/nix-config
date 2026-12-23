@@ -35,6 +35,7 @@
       // {
         agent-history = inputs.agent-history.lib.mkPackage {inherit pkgs;};
         agent-notify = inputs.agent-notify.lib.mkPackage {inherit pkgs;};
+        agent-wecom-relay = inputs.agent-wecom-relay.lib.mkPackage {inherit pkgs;};
         audio-transcribe = inputs.audio-transcribe.lib.mkPackage {inherit pkgs;};
         llama-on-demand = inputs.llama-on-demand.lib.mkPackage {inherit pkgs;};
         ja2zh-srt = inputs.ja2zh-srt.lib.mkPackage {inherit pkgs;};

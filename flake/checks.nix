@@ -38,6 +38,7 @@
       // {
         agent-history-uv-lock = inputs.agent-history.checks.${pkgs.stdenv.hostPlatform.system}.uv-lock;
         agent-notify-uv-lock = inputs.agent-notify.checks.${pkgs.stdenv.hostPlatform.system}.uv-lock;
+        agent-wecom-relay-uv-lock = inputs.agent-wecom-relay.checks.${pkgs.stdenv.hostPlatform.system}.uv-lock;
         audio-transcribe-uv-lock = inputs.audio-transcribe.checks.${pkgs.stdenv.hostPlatform.system}.uv-lock;
         llama-on-demand-cli = inputs.llama-on-demand.checks.${pkgs.stdenv.hostPlatform.system}.cli;
         llama-on-demand-unit = inputs.llama-on-demand.checks.${pkgs.stdenv.hostPlatform.system}.unit;

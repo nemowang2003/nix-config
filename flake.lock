@@ -45,16 +45,45 @@
         ]
       },
       "locked": {
-        "lastModified": 1797254609,
-        "narHash": "sha256-sqVjA3AWWkYi+IKh6VhqXhXgQ7OrkCV+a1cH9S6oEFI=",
+        "lastModified": 1797489169,
+        "narHash": "sha256-EpjZ7Ao13PNNWf87rxBChPo/MQDZFiHTKo3zYmNu0dk=",
         "owner": "nemowang2003",
         "repo": "agent-notify",
-        "rev": "c72668f9bcbf68c78fb59fc89428f7e5233b2567",
+        "rev": "c6829476b73a2f363df695a5f4d556a8293af2df",
         "type": "github"
       },
       "original": {
         "owner": "nemowang2003",
         "repo": "agent-notify",
+        "type": "github"
+      }
+    },
+    "agent-wecom-relay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "pyproject-build-systems": [
+          "pyproject-build-systems"
+        ],
+        "pyproject-nix": [
+          "pyproject-nix"
+        ],
+        "uv2nix": [
+          "uv2nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797493047,
+        "narHash": "sha256-5UA+G0sIW4PZ0t3gTYHaR9ugswWux90hCsV5AeppWVg=",
+        "owner": "nemowang2003",
+        "repo": "agent-wecom-relay",
+        "rev": "0f84eb380c81fb0148863767647aecc837e94284",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nemowang2003",
+        "repo": "agent-wecom-relay",
         "type": "github"
       }
     },
@@ -862,6 +891,7 @@
       "inputs": {
         "agent-history": "agent-history",
         "agent-notify": "agent-notify",
+        "agent-wecom-relay": "agent-wecom-relay",
         "audio-transcribe": "audio-transcribe",
         "catppuccin": "catppuccin",
         "darwin": "darwin",

@@ -48,7 +48,7 @@ Agent 工具（`agent-history`、`agent-notify`）以及其它独立应用
 （`audio-transcribe`、`llama-on-demand`、`diffusion`、`ja2zh-srt`、`subsonic-middleware`）
 均维护在各自仓库和 `uv.lock` 中，通过 flake inputs 引入，并用 `follows` 共享本仓库声明的
 `nixpkgs`、`pyproject-nix`、`uv2nix` 和 `pyproject-build-systems` 输入。
-[packages/](../packages/) 只保留配置耦合的本地小工具和未进入 nixpkgs 的打包（`2fa`、`cc-connect`、`generic-rebuild`、`rdp-active`、`wsl-windows-path`）。
+[packages/](../packages/) 只保留配置耦合的本地小工具和未进入 nixpkgs 的打包（`2fa`、`generic-rebuild`、`rdp-active`、`wsl-windows-path`）。
 主机启用及 CUDA 选择仍在 host profiles 中。
 
 系统与 Home Manager 模块通过 special arguments 接收 `self`、`inputs`、

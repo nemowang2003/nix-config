@@ -9,9 +9,9 @@ param(
     [string]$WslUser = 'nemo',
     [string]$NotifyExecutable = '/home/nemo/.nix-profile/bin/agent-notify',
     [string]$UrlFile = '/home/nemo/.config/contacts/serverchan/xyz',
-    [string]$CcConnectProject = 'codex-openai',
+    [string]$WecomRelayBot = 'codex-openai',
     [string]$WecomUseridFile = '/home/nemo/.config/contacts/wecom/xyz',
-    [string]$CcConnectBin = '/home/nemo/.nix-profile/bin/cc-connect'
+    [string]$WecomRelayBin = '/home/nemo/.nix-profile/bin/agent-wecom-relay'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,11 +34,11 @@ try {
     if ($RequireTranscript) {
         $arguments += '--require-transcript'
     }
-    if ($CcConnectProject -and $WecomUseridFile) {
+    if ($WecomRelayBot -and $WecomUseridFile) {
         $arguments += @(
-            '--cc-connect-project', $CcConnectProject,
+            '--wecom-relay-bot', $WecomRelayBot,
             '--wecom-userid-file', $WecomUseridFile,
-            '--cc-connect-bin', $CcConnectBin
+            '--wecom-relay-bin', $WecomRelayBin
         )
     }
 

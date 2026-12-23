@@ -6,21 +6,17 @@
   ...
 }: let
   user-home = config.home.homeDirectory;
-  cc-connect-pkg = self.packages.${pkgs.stdenv.hostPlatform.system}.cc-connect;
+  relay-pkg = self.packages.${pkgs.stdenv.hostPlatform.system}.agent-wecom-relay;
   windows-path = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.wsl-windows-path;
 
   codex-targets = builtins.listToAttrs (map (home: let
     name = "codex-${lib.removePrefix ".codex-" (baseNameOf home)}";
   in
     lib.nameValuePair name {
-      type = "codex";
-      options = {
-        work_dir = user-home;
-        cmd = lib.getExe config.my.codex.package;
-        codex_home = home;
-        backend = "app_server";
-        mode = "yolo";
-      };
+      agent = "codex";
+      cmd = lib.getExe config.my.codex.package;
+      inherit home;
+      work_dir = user-home;
     })
   config.my.codex.home-directories);
 
@@ -28,43 +24,36 @@
     suffix = lib.removePrefix ".claude-" (baseNameOf home);
     name = "claude-${suffix}";
   in
-    lib.nameValuePair name {
-      type = "claudecode";
-      options = {
-        work_dir = user-home;
+    lib.nameValuePair name ({
+        agent = "claude";
         cmd = lib.getExe pkgs.llm-agents.claude-code;
-        mode = "bypassPermissions";
-        env =
-          {
-            CLAUDE_CONFIG_DIR = home;
-          }
-          // lib.optionalAttrs (suffix == "ccswitch") {
-            CLAUDE_CODE_EFFORT_LEVEL = "auto";
-            CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
-          };
-      };
-    })
+        inherit home;
+        work_dir = user-home;
+      }
+      // lib.optionalAttrs (suffix == "ccswitch") {
+        env = {
+          CLAUDE_CODE_EFFORT_LEVEL = "auto";
+          CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS = "1";
+        };
+      }))
   config.my.claude.home-directories);
 
   antigravity-target = {
     antigravity = {
-      type = "antigravity";
-      options = {
-        work_dir = user-home;
-        cmd = lib.getExe config.programs.antigravity-cli.package;
-        mode = "yolo";
-      };
+      agent = "antigravity";
+      cmd = lib.getExe config.programs.antigravity-cli.package;
+      work_dir = user-home;
     };
   };
 
-  targets-json = pkgs.writeText "cc-connect-targets.json" (builtins.toJSON (
+  targets-json = pkgs.writeText "agent-wecom-relay-targets.json" (builtins.toJSON (
     codex-targets // claude-targets // antigravity-target
   ));
 
   default-contact = "nemo";
   wecom-contacts-dir = "${config.xdg.configHome}/contacts/wecom";
 
-  render-config = pkgs.writers.writePython3 "render-cc-connect-config" {} ''
+  render-config = pkgs.writers.writePython3 "render-wecom-relay-config" {} ''
     import json
     import os
     import sys
@@ -88,47 +77,47 @@
             bots_path,
             wecom_dir_arg,
             default_contact,
-            data_dir,
+            state_dir,
+            default_work_dir,
             out_path,
-        ) = sys.argv[1:7]
+        ) = sys.argv[1:8]
         targets = json.loads(Path(targets_path).read_text(encoding="utf-8"))
         bots = json.loads(Path(bots_path).read_text(encoding="utf-8"))
         wecom_dir = Path(wecom_dir_arg)
 
         if not isinstance(bots, dict) or not bots:
             raise SystemExit(
-                "cc-connect: cc-connect.json must map project names to bots"
+                "agent-wecom-relay: bots.json must map bot names to credentials"
             )
 
+        socket_path = str(Path(state_dir) / "relay.sock")
         lines = [
-            f"language = {toml_str('zh')}",
-            f"data_dir = {toml_str(data_dir)}",
-            "",
-            "[log]",
-            'level = "info"',
+            f"state_dir = {toml_str(state_dir)}",
+            f"socket_path = {toml_str(socket_path)}",
+            f"default_work_dir = {toml_str(default_work_dir)}",
+            'log_level = "info"',
             "",
         ]
 
         for name, cred in bots.items():
             if not isinstance(cred, dict):
                 raise SystemExit(
-                    f"cc-connect: bot entry {name!r} must be an object"
+                    f"agent-wecom-relay: bot entry {name!r} must be an object"
                 )
-            agent_key = cred.get("agent") or name
-            if agent_key not in targets:
+            target_key = cred.get("agent") or name
+            if target_key not in targets:
                 valid = ", ".join(sorted(targets))
                 raise SystemExit(
-                    f"cc-connect: unknown target {agent_key!r} for bot "
+                    f"agent-wecom-relay: unknown target {target_key!r} for bot "
                     f"{name!r}; valid: {valid}"
                 )
             bot_id = cred.get("bot_id")
             bot_secret = cred.get("bot_secret") or cred.get("secret")
             if not bot_id or not bot_secret:
                 raise SystemExit(
-                    f"cc-connect: bot {name!r} missing bot_id or secret"
+                    f"agent-wecom-relay: bot {name!r} missing bot_id or secret"
                 )
 
-            # Each WeCom bot is bound to exactly one contact (default: "nemo").
             contact = cred.get("contact")
             if not isinstance(contact, str) or not contact.strip():
                 contact = default_contact
@@ -136,61 +125,55 @@
                 contact = contact.strip()
 
             cred_allow = cred.get("allow_from")
-            if isinstance(cred_allow, str) and cred_allow.strip():
-                allow_from = cred_allow.strip()
+            if isinstance(cred_allow, list):
+                allow_list = [
+                    item.strip()
+                    for item in cred_allow
+                    if isinstance(item, str) and item.strip()
+                ]
+            elif isinstance(cred_allow, str) and cred_allow.strip():
+                allow_list = [
+                    item.strip()
+                    for item in cred_allow.split(",")
+                    if item.strip()
+                ]
             else:
-                allow_from = contact_wecom(wecom_dir, contact)
-            if not allow_from:
+                userid = contact_wecom(wecom_dir, contact)
+                allow_list = [userid] if userid else []
+
+            if not allow_list:
                 raise SystemExit(
-                    f"cc-connect: bot {name!r} has no WeCom userid for "
+                    f"agent-wecom-relay: bot {name!r} has no WeCom userid for "
                     f"contact {contact!r}"
                 )
 
-            cred_admin = cred.get("admin_from")
-            if isinstance(cred_admin, str) and cred_admin.strip():
-                admin_from = cred_admin.strip()
-            elif cred.get("admin") is False:
-                admin_from = ""
-            else:
-                admin_from = allow_from
-
-            spec = targets[agent_key]
-            opts = dict(spec["options"])
+            spec = targets[target_key]
             work_dir = cred.get("work_dir")
-            if isinstance(work_dir, str) and work_dir.strip():
-                opts["work_dir"] = work_dir.strip()
-            env_map = opts.pop("env", None)
+            if not isinstance(work_dir, str) or not work_dir.strip():
+                work_dir = spec.get("work_dir") or default_work_dir
+            else:
+                work_dir = work_dir.strip()
 
-            lines.append("[[projects]]")
-            lines.append(f"name = {toml_str(name)}")
-            lines.append("reset_on_idle_mins = 0")
-            lines.append("agent_session_idle_timeout_mins = 5")
-            if admin_from:
-                lines.append(f"admin_from = {toml_str(admin_from)}")
-            lines.append("")
-            lines.append("[projects.agent]")
-            lines.append(f"type = {toml_str(spec['type'])}")
-            lines.append("")
-            lines.append("[projects.agent.options]")
-            for k, v in opts.items():
-                lines.append(f"{k} = {toml_str(v)}")
-            if isinstance(env_map, dict) and env_map:
-                lines.append("")
-                lines.append("[projects.agent.options.env]")
-                for k, v in env_map.items():
-                    lines.append(f"{k} = {toml_str(v)}")
-            lines.append("")
-            lines.append("[[projects.platforms]]")
-            lines.append('type = "wecom"')
-            lines.append("")
-            lines.append("[projects.platforms.options]")
-            lines.append('mode = "websocket"')
+            lines.append(f"[bots.{toml_str(name)}]")
+            lines.append(f"agent = {toml_str(spec['agent'])}")
+            lines.append(f"cmd = {toml_str(spec['cmd'])}")
+            if spec.get("home"):
+                lines.append(f"home = {toml_str(spec['home'])}")
+            lines.append(f"work_dir = {toml_str(work_dir)}")
             lines.append(f"bot_id = {toml_str(bot_id)}")
             lines.append(f"bot_secret = {toml_str(bot_secret)}")
-            lines.append(f"allow_from = {toml_str(allow_from)}")
+            allow_toml = ", ".join(toml_str(u) for u in allow_list)
+            lines.append(f"allow_from = [{allow_toml}]")
             ws_url = cred.get("ws_url")
             if isinstance(ws_url, str) and ws_url.strip():
                 lines.append(f"ws_url = {toml_str(ws_url.strip())}")
+
+            env_map = spec.get("env")
+            if isinstance(env_map, dict) and env_map:
+                lines.append("")
+                lines.append(f"[bots.{toml_str(name)}.env]")
+                for k, v in env_map.items():
+                    lines.append(f"{k} = {toml_str(v)}")
             lines.append("")
 
         out = Path(out_path)
@@ -204,34 +187,36 @@
         main()
   '';
 
-  launcher = pkgs.writeShellScript "cc-connect-launcher" ''
+  launcher = pkgs.writeShellScript "agent-wecom-relay-launcher" ''
     set -euo pipefail
     export PATH="${config.home.profileDirectory}/bin:/run/current-system/sw/bin:$PATH$(${windows-path})"
-    runtime_dir="''${XDG_RUNTIME_DIR:-/tmp}/cc-connect"
+    runtime_dir="''${XDG_RUNTIME_DIR:-/tmp}/agent-wecom-relay"
     config_file="$runtime_dir/config.toml"
     ${render-config} \
       ${targets-json} \
-      ${lib.escapeShellArg "${config.xdg.configHome}/cc-connect/bots.json"} \
+      ${lib.escapeShellArg "${config.xdg.configHome}/agent-wecom-relay/bots.json"} \
       ${lib.escapeShellArg wecom-contacts-dir} \
       ${lib.escapeShellArg default-contact} \
-      ${lib.escapeShellArg "${config.xdg.stateHome}/cc-connect"} \
+      ${lib.escapeShellArg "${config.xdg.stateHome}/agent-wecom-relay"} \
+      ${lib.escapeShellArg user-home} \
       "$config_file"
-    exec ${lib.getExe cc-connect-pkg} -config "$config_file"
+    exec ${lib.getExe relay-pkg} serve --config "$config_file"
   '';
 in {
-  my.secrets.files.cc-connect = {
+  # Reuse the existing encrypted bot credentials file (secrets/hosts/dt-w01/cc-connect.json).
+  my.secrets.files.agent-wecom-relay = {
     scope = "host";
     file = "cc-connect.json";
     format = "json";
-    path = "${config.xdg.configHome}/cc-connect/bots.json";
+    path = "${config.xdg.configHome}/agent-wecom-relay/bots.json";
     mode = "0600";
   };
 
-  home.packages = [cc-connect-pkg];
+  home.packages = [relay-pkg];
 
-  systemd.user.services.cc-connect = {
+  systemd.user.services.agent-wecom-relay = {
     Unit = {
-      Description = "cc-connect: 企业微信智能机器人与本地编码代理桥接";
+      Description = "agent-wecom-relay: 企业微信智能机器人与本地编码代理中继";
       Requires = ["sops-nix.service"];
       After = ["sops-nix.service"];
     };

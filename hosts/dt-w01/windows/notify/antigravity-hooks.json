@@ -3,7 +3,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "powershell.exe -NonInteractive -WindowStyle Hidden -File \"C:\\Users\\nemo\\.config\\agent-notify\\notify-wsl.ps1\" -Label antigravity-desktop -Agent agy -CcConnectProject antigravity -EmitAllowJson",
+        "command": "powershell.exe -NonInteractive -WindowStyle Hidden -File \"C:\\Users\\nemo\\.config\\agent-notify\\notify-wsl.ps1\" -Label antigravity-desktop -Agent agy -WecomRelayBot antigravity -EmitAllowJson",
         "timeout": 10
       }
     ]
