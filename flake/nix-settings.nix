@@ -52,11 +52,22 @@ in {
       };
     }
     else if cfg.isDarwin && cfg.determinate
-    then {
+    then let
+      gc = build-gc cfg;
+    in {
       determinateNix = {
         enable = cfg.determinate;
         customSettings = build-settings cfg;
-        determinateNixd.garbageCollector.strategy = "automatic";
+        determinateNixd.garbageCollector.strategy = "disabled";
+      };
+      # Determinate disables nix.enable, which nix-darwin's nix.gc.automatic requires.
+      launchd.daemons.nix-gc = {
+        command = "/nix/var/nix/profiles/default/bin/nix-collect-garbage ${gc.options}";
+        serviceConfig = {
+          UserName = "root";
+          RunAtLoad = false;
+          StartCalendarInterval = gc.interval;
+        };
       };
     }
     else
