@@ -67,6 +67,18 @@
         -f ${./claude-code-theme.jq} \
         ${config.catppuccin.sources.palette}/palette.json > "$out"
     '';
+  keybindings-file = json-format.generate "claude-code-keybindings.json" {
+    "$schema" = "https://www.schemastore.org/claude-code-keybindings.json";
+    bindings = [
+      {
+        context = "Chat";
+        bindings = {
+          # Prevent accidental single-Esc turn cancellation; Ctrl+C stays hardcoded.
+          escape = null;
+        };
+      }
+    ];
+  };
   claude-homes = [official-home ccswitch-home];
   ccswitch-static-settings =
     json-format.generate "claude-code-ccswitch-settings.json"
@@ -164,6 +176,9 @@ in {
     config.my.agents.skills
     // lib.genAttrs (map (home: "${home}/themes/${theme-slug}.json") claude-homes) (_: {
       source = theme-file;
+    })
+    // lib.genAttrs (map (home: "${home}/keybindings.json") claude-homes) (_: {
+      source = keybindings-file;
     })
     // lib.optionalAttrs (config.my.agents.context-text != "") {
       "${ccswitch-home}/CLAUDE.md".text = config.my.agents.context-text;
