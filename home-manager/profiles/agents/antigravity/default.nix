@@ -32,6 +32,19 @@
     ${lib.escapeShellArgs notify-args}
     printf '%s\n' '{"decision":"allow"}'
   '';
+  statusline-palette =
+    pkgs.runCommand "agy-statusline-palette-${config.catppuccin.flavor}.json" {
+      nativeBuildInputs = [pkgs.jq];
+    } ''
+      jq --arg flavor ${lib.escapeShellArg config.catppuccin.flavor} \
+        '.[$flavor].colors | map_values(.rgb)' \
+        ${config.catppuccin.sources.palette}/palette.json > "$out"
+    '';
+  statusline-command = pkgs.writeShellScript "agy-statusline" ''
+    export PATH="${lib.makeBinPath [pkgs.git pkgs.gh]}:$PATH"
+    export AGY_STATUSLINE_PALETTE=${lib.escapeShellArg (toString statusline-palette)}
+    exec ${lib.getExe pkgs.python3} ${./statusline.py}
+  '';
   # Prevent agy's macOS Option-as-Alt heuristic from treating Chinese IME quotes (“ / ‘) as Alt+[ / Alt+].
   agy-package = pkgs.symlinkJoin {
     name = "antigravity-cli-wrapped-${lib.getVersion pkgs.llm-agents.antigravity-cli}";
@@ -55,6 +68,12 @@ in {
       allowNonWorkspaceAccess = true;
       enableTerminalSandbox = false;
       sharedServer = "auto-start";
+      statusLine = {
+        type = "command";
+        command = toString statusline-command;
+        enabled = true;
+        padding = 0;
+      };
     };
   };
 
