@@ -58,7 +58,7 @@
     export CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS="''${CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS:-1}"
   '';
   json-format = pkgs.formats.json {};
-  theme-slug = "catppuccin-${config.catppuccin.flavor}";
+  theme-slug = "tokyo-catppuccin-${config.catppuccin.flavor}";
   theme-file =
     pkgs.runCommand "claude-code-${theme-slug}.json" {
       nativeBuildInputs = [pkgs.jq];

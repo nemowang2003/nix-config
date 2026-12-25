@@ -32,6 +32,22 @@
     ${lib.escapeShellArgs notify-args}
     printf '%s\n' '{"decision":"allow"}'
   '';
+  flavor-names = {
+    latte = "Latte";
+    frappe = "Frappé";
+    macchiato = "Macchiato";
+    mocha = "Mocha";
+  };
+  theme-slug = "tokyo-catppuccin-${config.catppuccin.flavor}";
+  theme-name = "Tokyo Catppuccin ${flavor-names.${config.catppuccin.flavor} or config.catppuccin.flavor}";
+  theme-file =
+    pkgs.runCommand "antigravity-${theme-slug}.json" {
+      nativeBuildInputs = [pkgs.jq];
+    } ''
+      jq --arg flavor ${lib.escapeShellArg config.catppuccin.flavor} \
+        -f ${./theme.jq} \
+        ${config.catppuccin.sources.palette}/palette.json > "$out"
+    '';
   statusline-palette =
     pkgs.runCommand "agy-statusline-palette-${config.catppuccin.flavor}.json" {
       nativeBuildInputs = [pkgs.jq];
@@ -68,6 +84,7 @@ in {
       allowNonWorkspaceAccess = true;
       enableTerminalSandbox = false;
       sharedServer = "auto-start";
+      colorScheme = theme-name;
       statusLine = {
         type = "command";
         command = toString statusline-command;
@@ -84,6 +101,7 @@ in {
       ".gemini/config/AGENTS.md".text = context;
     }
     // {
+      ".gemini/antigravity-cli/themes/${theme-slug}.json".source = theme-file;
       ".gemini/config/hooks.json".text = builtins.toJSON {
         agent-notify.Stop = [
           {
